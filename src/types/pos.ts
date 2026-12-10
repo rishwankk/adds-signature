@@ -29,6 +29,8 @@ export interface Order {
   order_number: string;
   subtotal: number;
   discount: number;
+  gst_rate?: number;
+  gst_amount?: number;
   total: number;
   payment_method: PaymentMethod;
   status: string;
@@ -50,8 +52,13 @@ export interface ShopSettings {
   id: number;
   shop_name: string;
   tagline: string;
+  show_tagline?: boolean;
   phone: string;
   address: string;
   receipt_footer: string;
   printer_width: "58mm" | "80mm";
+  gst_enabled?: boolean;
+  gst_rate?: number;
+  gst_number?: string;
+  pos_password?: string;
 }

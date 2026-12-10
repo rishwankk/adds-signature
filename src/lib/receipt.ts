@@ -37,9 +37,10 @@ export function printBrowserReceipt(order: Order, settings?: Partial<ShopSetting
       <body>
         <div class="center">
           <img src="${logoUrl}" alt="${shopName}" class="logo" />
-          <span>${tagline}</span><br/>
+          ${settings?.show_tagline && tagline ? `<span>${tagline}</span><br/>` : ""}
           ${settings?.phone ? `<span>Ph: ${settings.phone}</span><br/>` : ""}
           ${settings?.address ? `<span>${settings.address}</span><br/>` : ""}
+          ${(order.gst_amount ?? 0) > 0 && settings?.gst_number ? `<span>GSTIN: ${settings.gst_number}</span><br/>` : ""}
           <span>${new Date(order.created_at).toLocaleString()}</span><br/>
           <span>Bill: ${order.order_number}</span>
         </div>
@@ -51,6 +52,11 @@ export function printBrowserReceipt(order: Order, settings?: Partial<ShopSetting
           ${
             order.discount > 0
               ? `<tr><td>Discount</td><td style="text-align:right;">-${formatINR(order.discount)}</td></tr>`
+              : ""
+          }
+          ${
+            (order.gst_amount ?? 0) > 0
+              ? `<tr><td>GST (${order.gst_rate ?? 0}%)</td><td style="text-align:right;">${formatINR(order.gst_amount ?? 0)}</td></tr>`
               : ""
           }
           <tr><td><strong>TOTAL (${order.payment_method})</strong></td><td style="text-align:right;"><strong>${formatINR(order.total)}</strong></td></tr>

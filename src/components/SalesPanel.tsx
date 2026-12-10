@@ -347,28 +347,29 @@ export default function SalesPanel({
                             <span>-{formatINR(order.discount)}</span>
                           </div>
                         )}
+                        {(order.gst_amount ?? 0) > 0 && (
+                          <div className="flex justify-between text-slate-600">
+                            <span>GST ({order.gst_rate ?? 0}%)</span>
+                            <span>{formatINR(order.gst_amount ?? 0)}</span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap gap-2 pt-1">
                         <button
                           type="button"
-                          onClick={() => printBrowserReceipt(order, shopSettings)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          onClick={() => {
+                            if (printerConnected && onPrintBluetooth) {
+                              void onPrintBluetooth(order);
+                            } else {
+                              printBrowserReceipt(order, shopSettings);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
                         >
                           <Printer className="h-3.5 w-3.5" />
-                          <span>Reprint Receipt</span>
+                          <span>{printerConnected ? "Reprint (BT Printer)" : "Reprint Receipt"}</span>
                         </button>
-                        {onPrintBluetooth && (
-                          <button
-                            type="button"
-                            disabled={!printerConnected}
-                            onClick={() => onPrintBluetooth(order)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-45 cursor-pointer"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                            <span>{printerConnected ? "BT Print 58mm" : "BT Printer Off"}</span>
-                          </button>
-                        )}
                       </div>
                     </div>
                   )}

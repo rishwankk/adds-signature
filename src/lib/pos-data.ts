@@ -10,10 +10,15 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   id: 1,
   shop_name: "ADSS Signature Food Studio",
   tagline: "Fresh Juices & Food Studio",
+  show_tagline: false,
   phone: "",
   address: "",
   receipt_footer: "Thank you! Visit Again!",
   printer_width: "58mm",
+  gst_enabled: false,
+  gst_rate: 5,
+  gst_number: "",
+  pos_password: "password",
 };
 
 export const DEFAULT_CATEGORIES: Category[] = [
@@ -278,29 +283,57 @@ export async function seedSampleProducts(): Promise<{ data?: Product[]; error?: 
   };
 }
 
-function generateOrderNumber(): string {
+function getTodayPrefix(): string {
   const now = new Date();
   const yy = String(now.getFullYear()).slice(-2);
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const dd = String(now.getDate()).padStart(2, "0");
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `ADSS-${yy}${mm}${dd}-${rand}`;
+  return `ADSS-${yy}${mm}${dd}-`;
+}
+
+async function getNextOrderNumber(supabase: ReturnType<typeof getSupabaseClient>): Promise<string> {
+  const prefix = getTodayPrefix();
+
+  if (!supabase) {
+    const existing = readLocal<Order[]>(LOCAL_ORDERS_KEY, []);
+    const used = new Set(existing.map((o) => o.order_number));
+    let seq = existing.filter((o) => o.order_number.startsWith(prefix)).length + 1;
+    while (used.has(`${prefix}${String(seq).padStart(4, "0")}`)) {
+      seq += 1;
+    }
+    return `${prefix}${String(seq).padStart(4, "0")}`;
+  }
+
+  const { data } = await supabase
+    .from("orders")
+    .select("order_number")
+    .like("order_number", `${prefix}%`);
+
+  const used = new Set(((data ?? []) as { order_number: string }[]).map((r) => r.order_number));
+  let seq = used.size + 1;
+  while (used.has(`${prefix}${String(seq).padStart(4, "0")}`)) {
+    seq += 1;
+  }
+  return `${prefix}${String(seq).padStart(4, "0")}`;
 }
 
 export async function createOrder(params: {
   items: CartItem[];
   discount: number;
+  gstRate?: number;
   paymentMethod: PaymentMethod;
 }): Promise<{ data?: Order; source?: "supabase" | "local"; error?: string }> {
-  const { items, discount, paymentMethod } = params;
+  const { items, discount, gstRate = 0, paymentMethod } = params;
   if (items.length === 0) return { error: "Cart is empty" };
 
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   const safeDiscount = Math.min(Math.max(0, discount || 0), subtotal);
-  const total = Math.max(0, subtotal - safeDiscount);
-  const orderNumber = generateOrderNumber();
-
+  const taxable = Math.max(0, subtotal - safeDiscount);
+  const safeGstRate = Math.max(0, gstRate || 0);
+  const gstAmount = safeGstRate > 0 ? Number(((taxable * safeGstRate) / 100).toFixed(2)) : 0;
+  const total = Math.max(0, Number((taxable + gstAmount).toFixed(2)));
   const supabase = getSupabaseClient();
+  const orderNumber = await getNextOrderNumber(supabase);
   if (!supabase) {
     const orderId = `ord-${Date.now()}`;
     const orderItems: OrderItem[] = items.map((item, idx) => ({
@@ -317,6 +350,8 @@ export async function createOrder(params: {
       order_number: orderNumber,
       subtotal,
       discount: safeDiscount,
+      gst_rate: safeGstRate,
+      gst_amount: gstAmount,
       total,
       payment_method: paymentMethod,
       status: "completed",
@@ -328,18 +363,38 @@ export async function createOrder(params: {
     return { data: localOrder, source: "local" };
   }
 
-  const { data: orderData, error: orderError } = await supabase
+  let { data: orderData, error: orderError } = await supabase
     .from("orders")
     .insert({
       order_number: orderNumber,
       subtotal,
       discount: safeDiscount,
+      gst_rate: safeGstRate,
+      gst_amount: gstAmount,
       total,
       payment_method: paymentMethod,
       status: "completed",
     })
     .select()
     .single();
+
+  // Fallback if existing Supabase orders table doesn't have gst_rate/gst_amount columns yet
+  if (orderError && /gst_/i.test(orderError.message)) {
+    const retry = await supabase
+      .from("orders")
+      .insert({
+        order_number: orderNumber,
+        subtotal,
+        discount: safeDiscount,
+        total,
+        payment_method: paymentMethod,
+        status: "completed",
+      })
+      .select()
+      .single();
+    orderData = retry.data;
+    orderError = retry.error;
+  }
 
   if (orderError || !orderData) {
     return { error: orderError?.message || "Failed to save order" };
@@ -370,6 +425,8 @@ export async function createOrder(params: {
       ...insertedOrder,
       subtotal: Number(insertedOrder.subtotal),
       discount: Number(insertedOrder.discount),
+      gst_rate: Number(insertedOrder.gst_rate ?? safeGstRate),
+      gst_amount: Number(insertedOrder.gst_amount ?? gstAmount),
       total: Number(insertedOrder.total),
       items: ((itemsData ?? []) as OrderItem[]).map((it) => ({
         ...it,
@@ -438,13 +495,26 @@ export async function fetchShopSettings(): Promise<{
 
   if (error || !data) {
     return {
-      data: readLocal<ShopSettings>(LOCAL_SETTINGS_KEY, DEFAULT_SETTINGS),
+      data: { ...DEFAULT_SETTINGS, ...readLocal<ShopSettings>(LOCAL_SETTINGS_KEY, DEFAULT_SETTINGS) },
       source: "local",
       error: error?.message,
     };
   }
 
-  return { data: data as ShopSettings, source: "supabase" };
+  const localSaved = readLocal<Partial<ShopSettings>>(LOCAL_SETTINGS_KEY, {});
+  return {
+    data: {
+      ...DEFAULT_SETTINGS,
+      ...localSaved,
+      ...(data as ShopSettings),
+      show_tagline: Boolean((data as ShopSettings).show_tagline ?? localSaved.show_tagline ?? false),
+      gst_enabled: Boolean((data as ShopSettings).gst_enabled ?? localSaved.gst_enabled ?? false),
+      gst_rate: Number((data as ShopSettings).gst_rate ?? localSaved.gst_rate ?? 5),
+      gst_number: (data as ShopSettings).gst_number ?? localSaved.gst_number ?? "",
+      pos_password: (data as ShopSettings).pos_password ?? localSaved.pos_password ?? "password",
+    },
+    source: "supabase",
+  };
 }
 
 export async function saveShopSettings(
@@ -457,21 +527,45 @@ export async function saveShopSettings(
     return { data: settings };
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("shop_settings")
     .upsert({
       id: 1,
       shop_name: settings.shop_name.trim() || DEFAULT_SETTINGS.shop_name,
       tagline: settings.tagline.trim(),
+      show_tagline: Boolean(settings.show_tagline),
       phone: settings.phone.trim(),
       address: settings.address.trim(),
       receipt_footer: settings.receipt_footer.trim() || DEFAULT_SETTINGS.receipt_footer,
       printer_width: settings.printer_width,
+      gst_enabled: Boolean(settings.gst_enabled),
+      gst_rate: Number(settings.gst_rate ?? 5),
+      gst_number: (settings.gst_number ?? "").trim(),
+      pos_password: settings.pos_password || DEFAULT_SETTINGS.pos_password,
       updated_at: new Date().toISOString(),
     })
     .select()
     .single();
 
+  if (error && /(show_tagline|gst_|pos_password)/i.test(error.message)) {
+    const retry = await supabase
+      .from("shop_settings")
+      .upsert({
+        id: 1,
+        shop_name: settings.shop_name.trim() || DEFAULT_SETTINGS.shop_name,
+        tagline: settings.tagline.trim(),
+        phone: settings.phone.trim(),
+        address: settings.address.trim(),
+        receipt_footer: settings.receipt_footer.trim() || DEFAULT_SETTINGS.receipt_footer,
+        printer_width: settings.printer_width,
+        updated_at: new Date().toISOString(),
+      })
+      .select()
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
   if (error) return { error: error.message };
-  return { data: data as ShopSettings };
+  return { data: { ...settings, ...(data as ShopSettings) } };
 }

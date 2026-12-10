@@ -6,6 +6,9 @@ import ProductsPanel from "@/components/ProductsPanel";
 import BillingPanel from "@/components/BillingPanel";
 import SalesPanel from "@/components/SalesPanel";
 import SettingsPanel from "@/components/SettingsPanel";
+import LoginScreen from "@/components/LoginScreen";
+import { clearAuthCookie, isAuthCookieValid, setAuthCookie } from "@/lib/auth";
+import { Loader2 } from "lucide-react";
 import {
   DEFAULT_SETTINGS,
   fetchCategories,
@@ -33,6 +36,8 @@ export default function HomePage() {
   const [dataSource, setDataSource] = useState<"supabase" | "local">("local");
   const [ordersSource, setOrdersSource] = useState<"supabase" | "local">("local");
   const [dbError, setDbError] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
 
   // Bluetooth Printer State
   const [printerConnected, setPrinterConnected] = useState(false);
@@ -89,6 +94,8 @@ export default function HomePage() {
       setOrdersSource(ordRes.source);
       setOrdersLoading(false);
       setShopSettings(settingsRes.data);
+      setAuthenticated(isAuthCookieValid(settingsRes.data.pos_password || "password"));
+      setAuthChecked(true);
     }
     void init();
     return () => {
@@ -137,12 +144,41 @@ export default function HomePage() {
     }
   }
 
+  function handleLoginSuccess() {
+    setAuthCookie(shopSettings.pos_password || "password");
+    setAuthenticated(true);
+  }
+
+  function handleLogout() {
+    clearAuthCookie();
+    setAuthenticated(false);
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-slate-100 text-slate-500 gap-2 text-sm">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        <span>Loading POS...</span>
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <LoginScreen
+        expectedPassword={shopSettings.pos_password || "password"}
+        onLoginSuccess={handleLoginSuccess}
+      />
+    );
+  }
+
   return (
     <PosShell
       activeTab={activeTab}
       onTabChange={setActiveTab}
       printerConnected={printerConnected}
       printerName={printerName}
+      onLogout={handleLogout}
     >
       {activeTab === "billing" ? (
         <BillingPanel
@@ -196,6 +232,7 @@ export default function HomePage() {
           onConnectPrinter={handleConnectPrinter}
           onDisconnectPrinter={handleDisconnectPrinter}
           onTestPrint={handleTestPrint}
+          onLogout={handleLogout}
         />
       )}
     </PosShell>

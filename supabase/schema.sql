@@ -28,6 +28,8 @@ create table if not exists orders (
   order_number text not null unique,
   subtotal numeric(10, 2) not null,
   discount numeric(10, 2) not null default 0,
+  gst_rate numeric(5, 2) not null default 0,
+  gst_amount numeric(10, 2) not null default 0,
   total numeric(10, 2) not null,
   payment_method text not null default 'Cash',
   status text not null default 'completed',
@@ -50,10 +52,15 @@ create table if not exists shop_settings (
   id int primary key default 1,
   shop_name text not null default 'ADSS Signature Food Studio',
   tagline text not null default 'Fresh Juices & Food Studio',
+  show_tagline boolean not null default false,
   phone text not null default '',
   address text not null default '',
   receipt_footer text not null default 'Thank you for visiting ADSS Signature Food Studio!',
   printer_width text not null default '58mm',
+  gst_enabled boolean not null default false,
+  gst_rate numeric(5, 2) not null default 5,
+  gst_number text not null default '',
+  pos_password text not null default 'password',
   updated_at timestamptz not null default now()
 );
 

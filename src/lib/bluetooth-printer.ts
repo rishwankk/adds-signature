@@ -284,10 +284,15 @@ export async function printEscPosOrder(
   if (!logoBytes) {
     lines.push(centerText(shopName, width));
   }
-  lines.push(centerText(tagline, width));
+  if (settings?.show_tagline && tagline) {
+    lines.push(centerText(tagline, width));
+  }
 
   if (settings?.phone) lines.push(centerText(`Ph: ${settings.phone}`, width));
   if (settings?.address) lines.push(centerText(settings.address, width));
+  if ((order.gst_amount ?? 0) > 0 && settings?.gst_number) {
+    lines.push(centerText(`GSTIN: ${settings.gst_number}`, width));
+  }
 
   lines.push(divider);
   lines.push(`Bill: ${order.order_number}`);
@@ -302,6 +307,9 @@ export async function printEscPosOrder(
   lines.push(formatLine("Subtotal", formatRs(order.subtotal), width));
   if (order.discount > 0) {
     lines.push(formatLine("Discount", `-${formatRs(order.discount)}`, width));
+  }
+  if ((order.gst_amount ?? 0) > 0) {
+    lines.push(formatLine(`GST (${order.gst_rate ?? 0}%)`, formatRs(order.gst_amount ?? 0), width));
   }
   lines.push(formatLine(`TOTAL (${order.payment_method})`, formatRs(order.total), width));
   lines.push(divider);

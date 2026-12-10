@@ -4,6 +4,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "ADSS Signature Food Studio | POS Billing",
   description: "Juice & Food Studio POS Billing System powered by Next.js & Supabase",
+  icons: {
+    icon: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export const viewport: Viewport = {

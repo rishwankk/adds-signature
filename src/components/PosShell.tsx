@@ -8,6 +8,7 @@ import {
   BarChart3,
   Settings,
   Bluetooth,
+  LogOut,
 } from "lucide-react";
 import type { PosTab } from "@/types/pos";
 
@@ -16,6 +17,7 @@ interface PosShellProps {
   onTabChange: (tab: PosTab) => void;
   printerConnected?: boolean;
   printerName?: string | null;
+  onLogout?: () => void;
   children: React.ReactNode;
 }
 
@@ -31,6 +33,7 @@ export default function PosShell({
   onTabChange,
   printerConnected = false,
   printerName = null,
+  onLogout,
   children,
 }: PosShellProps) {
   return (
@@ -52,22 +55,36 @@ export default function PosShell({
           </span>
         </div>
 
-        {/* Printer Status Pill */}
-        <button
-          type="button"
-          onClick={() => onTabChange("settings")}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
-            printerConnected
-              ? "bg-sky-50 text-sky-700 border-sky-200 shadow-2xs"
-              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-          }`}
-          title={printerConnected ? `Connected: ${printerName ?? "Printer"}` : "Connect Bluetooth Printer"}
-        >
-          <Bluetooth className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">
-            {printerConnected ? printerName || "Printer Ready" : "Printer Off"}
-          </span>
-        </button>
+        {/* Header Actions */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onTabChange("settings")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+              printerConnected
+                ? "bg-sky-50 text-sky-700 border-sky-200 shadow-2xs"
+                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+            }`}
+            title={printerConnected ? `Connected: ${printerName ?? "Printer"}` : "Connect Bluetooth Printer"}
+          >
+            <Bluetooth className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">
+              {printerConnected ? printerName || "Printer Ready" : "Printer Off"}
+            </span>
+          </button>
+
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition cursor-pointer"
+              title="Lock / Logout POS"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Lock</span>
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Body: Tablet/Desktop Sidebar + Main Content */}

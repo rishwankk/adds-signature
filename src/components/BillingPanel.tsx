@@ -58,6 +58,10 @@ export default function BillingPanel({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
+  const [gstOverride, setGstOverride] = useState<boolean | null>(null);
+
+  const gstEnabled = gstOverride !== null ? gstOverride : Boolean(shopSettings?.gst_enabled);
+  const activeGstRate = gstEnabled ? Math.max(0, Number(shopSettings?.gst_rate ?? 5)) : 0;
 
   const categoryNames = useMemo(() => {
     const names = new Set<string>(categories.map((c) => c.name));
@@ -96,7 +100,9 @@ export default function BillingPanel({
   );
 
   const parsedDiscount = Math.min(Math.max(0, Number(discountInput) || 0), subtotal);
-  const grandTotal = Math.max(0, subtotal - parsedDiscount);
+  const taxableAmount = Math.max(0, subtotal - parsedDiscount);
+  const gstAmount = activeGstRate > 0 ? Number(((taxableAmount * activeGstRate) / 100).toFixed(2)) : 0;
+  const grandTotal = Math.max(0, Number((taxableAmount + gstAmount).toFixed(2)));
 
   function addToCart(product: Product) {
     if (!product.is_available) return;
@@ -131,6 +137,7 @@ export default function BillingPanel({
   function clearCart() {
     setCart([]);
     setDiscountInput("");
+    setGstOverride(null);
     setErrorMsg(null);
   }
 
@@ -142,6 +149,7 @@ export default function BillingPanel({
     const res = await createOrder({
       items: cart,
       discount: parsedDiscount,
+      gstRate: activeGstRate,
       paymentMethod,
     });
 
@@ -155,6 +163,7 @@ export default function BillingPanel({
     setCompletedOrder(res.data);
     setCart([]);
     setDiscountInput("");
+    setGstOverride(null);
     setMobileCartOpen(false);
     onOrderCompleted?.(res.data);
   }
@@ -255,6 +264,18 @@ export default function BillingPanel({
           />
         </div>
 
+        <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 cursor-pointer">
+          <span className="text-xs font-semibold text-slate-700">
+            Include GST ({Number(shopSettings?.gst_rate ?? 5)}%)
+          </span>
+          <input
+            type="checkbox"
+            checked={gstEnabled}
+            onChange={(e) => setGstOverride(e.target.checked)}
+            className="h-4 w-4 accent-slate-900"
+          />
+        </label>
+
         <div className="grid grid-cols-3 gap-1.5">
           {PAYMENT_METHODS.map((pm) => {
             const Icon = pm.icon;
@@ -286,6 +307,12 @@ export default function BillingPanel({
             <div className="flex justify-between text-emerald-700 font-medium">
               <span>Discount</span>
               <span>-{formatINR(parsedDiscount)}</span>
+            </div>
+          )}
+          {gstAmount > 0 && (
+            <div className="flex justify-between text-slate-600 font-medium">
+              <span>GST ({activeGstRate}%)</span>
+              <span>{formatINR(gstAmount)}</span>
             </div>
           )}
           <div className="flex justify-between text-lg font-extrabold text-slate-900 pt-1 border-t border-slate-100">
@@ -502,14 +529,17 @@ export default function BillingPanel({
                     className="object-contain"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500">
-                  {shopSettings?.tagline || "Fresh Juices & Food Studio"}
-                </p>
+                {shopSettings?.show_tagline && shopSettings?.tagline && (
+                  <p className="text-[11px] text-slate-500">{shopSettings.tagline}</p>
+                )}
                 {shopSettings?.phone && (
                   <p className="text-[11px] text-slate-600">Ph: {shopSettings.phone}</p>
                 )}
                 {shopSettings?.address && (
                   <p className="text-[11px] text-slate-500">{shopSettings.address}</p>
+                )}
+                {(completedOrder.gst_amount ?? 0) > 0 && shopSettings?.gst_number && (
+                  <p className="text-[11px] text-slate-600">GSTIN: {shopSettings.gst_number}</p>
                 )}
                 <p className="text-[11px] text-slate-500">
                   {new Date(completedOrder.created_at).toLocaleString()}
@@ -537,6 +567,12 @@ export default function BillingPanel({
                   <div className="flex justify-between">
                     <span>Discount</span>
                     <span>-{formatINR(completedOrder.discount)}</span>
+                  </div>
+                )}
+                {(completedOrder.gst_amount ?? 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span>GST ({completedOrder.gst_rate ?? 0}%)</span>
+                    <span>{formatINR(completedOrder.gst_amount ?? 0)}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-bold text-sm pt-1">
