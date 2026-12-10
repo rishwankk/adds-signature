@@ -1,69 +1,203 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useCallback, useEffect, useState } from "react";
+import PosShell from "@/components/PosShell";
+import ProductsPanel from "@/components/ProductsPanel";
+import BillingPanel from "@/components/BillingPanel";
+import SalesPanel from "@/components/SalesPanel";
+import SettingsPanel from "@/components/SettingsPanel";
+import {
+  DEFAULT_SETTINGS,
+  fetchCategories,
+  fetchOrders,
+  fetchProducts,
+  fetchShopSettings,
+} from "@/lib/pos-data";
+import {
+  connectBluetoothPrinter,
+  disconnectBluetoothPrinter,
+  printEscPosOrder,
+  printTestSlip,
+} from "@/lib/bluetooth-printer";
+import { printBrowserReceipt } from "@/lib/receipt";
+import type { Category, Order, PosTab, Product, ShopSettings } from "@/types/pos";
+
+export default function HomePage() {
+  const [activeTab, setActiveTab] = useState<PosTab>("billing");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [shopSettings, setShopSettings] = useState<ShopSettings>(DEFAULT_SETTINGS);
+  const [loading, setLoading] = useState(true);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [dataSource, setDataSource] = useState<"supabase" | "local">("local");
+  const [ordersSource, setOrdersSource] = useState<"supabase" | "local">("local");
+  const [dbError, setDbError] = useState<string | null>(null);
+
+  // Bluetooth Printer State
+  const [printerConnected, setPrinterConnected] = useState(false);
+  const [printerName, setPrinterName] = useState<string | null>(null);
+  const [printerBusy, setPrinterBusy] = useState(false);
+  const [printerStatusMsg, setPrinterStatusMsg] = useState<string | null>(null);
+  const [autoPrint, setAutoPrint] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    const saved = window.localStorage.getItem("adss_pos_autoprint");
+    return saved === null ? true : saved === "true";
+  });
+
+  function handleToggleAutoPrint(val: boolean) {
+    setAutoPrint(val);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("adss_pos_autoprint", String(val));
+    }
+  }
+
+  const loadMenuData = useCallback(async () => {
+    setLoading(true);
+    const [prodRes, catRes] = await Promise.all([fetchProducts(), fetchCategories()]);
+    setProducts(prodRes.data);
+    setCategories(catRes.data);
+    setDataSource(prodRes.source);
+    setDbError(prodRes.error || catRes.error || null);
+    setLoading(false);
+  }, []);
+
+  const loadOrdersData = useCallback(async () => {
+    setOrdersLoading(true);
+    const res = await fetchOrders();
+    setOrders(res.data);
+    setOrdersSource(res.source);
+    setOrdersLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function init() {
+      const [prodRes, catRes, ordRes, settingsRes] = await Promise.all([
+        fetchProducts(),
+        fetchCategories(),
+        fetchOrders(),
+        fetchShopSettings(),
+      ]);
+      if (!active) return;
+      setProducts(prodRes.data);
+      setCategories(catRes.data);
+      setDataSource(prodRes.source);
+      setDbError(prodRes.error || catRes.error || null);
+      setLoading(false);
+      setOrders(ordRes.data);
+      setOrdersSource(ordRes.source);
+      setOrdersLoading(false);
+      setShopSettings(settingsRes.data);
+    }
+    void init();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleConnectPrinter() {
+    setPrinterBusy(true);
+    setPrinterStatusMsg(null);
+    const res = await connectBluetoothPrinter(() => {
+      setPrinterConnected(false);
+      setPrinterName(null);
+      setPrinterStatusMsg("Bluetooth printer disconnected.");
+    });
+    setPrinterBusy(false);
+
+    if (res.error) {
+      setPrinterStatusMsg(res.error);
+      return;
+    }
+
+    setPrinterConnected(true);
+    setPrinterName(res.deviceName);
+    setPrinterStatusMsg(`Connected to ${res.deviceName}.`);
+  }
+
+  function handleDisconnectPrinter() {
+    disconnectBluetoothPrinter();
+    setPrinterConnected(false);
+    setPrinterName(null);
+    setPrinterStatusMsg("Printer disconnected.");
+  }
+
+  async function handleTestPrint() {
+    setPrinterBusy(true);
+    const res = await printTestSlip(shopSettings);
+    setPrinterBusy(false);
+    setPrinterStatusMsg(res.error ? res.error : "Test receipt sent to printer.");
+  }
+
+  async function handlePrintBluetooth(order: Order) {
+    const res = await printEscPosOrder(order, shopSettings);
+    if (res.error) {
+      setPrinterStatusMsg(res.error);
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <PosShell
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      printerConnected={printerConnected}
+      printerName={printerName}
+    >
+      {activeTab === "billing" ? (
+        <BillingPanel
+          products={products}
+          categories={categories}
+          loading={loading}
+          onGoToProducts={() => setActiveTab("products")}
+          printerConnected={printerConnected}
+          onPrintBluetooth={handlePrintBluetooth}
+          shopSettings={shopSettings}
+          onOrderCompleted={(newOrder) => {
+            setOrders((prev) => [newOrder, ...prev]);
+            if (autoPrint) {
+              if (printerConnected) {
+                void handlePrintBluetooth(newOrder);
+              } else {
+                printBrowserReceipt(newOrder, shopSettings);
+              }
+            }
+          }}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      ) : activeTab === "products" ? (
+        <ProductsPanel
+          products={products}
+          categories={categories}
+          loading={loading}
+          dataSource={dataSource}
+          dbError={dbError}
+          onRefresh={loadMenuData}
+        />
+      ) : activeTab === "sales" ? (
+        <SalesPanel
+          orders={orders}
+          loading={ordersLoading}
+          dataSource={ordersSource}
+          onRefresh={loadOrdersData}
+          printerConnected={printerConnected}
+          onPrintBluetooth={handlePrintBluetooth}
+          shopSettings={shopSettings}
+        />
+      ) : (
+        <SettingsPanel
+          settings={shopSettings}
+          onSettingsSaved={setShopSettings}
+          printerConnected={printerConnected}
+          printerName={printerName}
+          printerBusy={printerBusy}
+          printerStatusMsg={printerStatusMsg}
+          autoPrint={autoPrint}
+          onToggleAutoPrint={handleToggleAutoPrint}
+          onConnectPrinter={handleConnectPrinter}
+          onDisconnectPrinter={handleDisconnectPrinter}
+          onTestPrint={handleTestPrint}
+        />
+      )}
+    </PosShell>
   );
 }
