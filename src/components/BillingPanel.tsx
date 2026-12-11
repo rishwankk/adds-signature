@@ -19,7 +19,12 @@ import {
   ArrowRight,
 } from "lucide-react";
 import type { CartItem, Category, Order, PaymentMethod, Product, ShopSettings } from "@/types/pos";
-import { createOrder, formatINR, getCategoryBadgeClass } from "@/lib/pos-data";
+import {
+  createOrder,
+  formatINR,
+  getCategoryBadgeClass,
+  getCategoryDotClass,
+} from "@/lib/pos-data";
 import { printBrowserReceipt } from "@/lib/receipt";
 
 interface BillingPanelProps {
@@ -33,7 +38,11 @@ interface BillingPanelProps {
   shopSettings?: ShopSettings;
 }
 
-const PAYMENT_METHODS: { id: PaymentMethod; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+const PAYMENT_METHODS: {
+  id: PaymentMethod;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
   { id: "Cash", label: "Cash", icon: Banknote },
   { id: "UPI", label: "UPI", icon: Smartphone },
   { id: "Card", label: "Card", icon: CreditCard },
@@ -101,7 +110,8 @@ export default function BillingPanel({
 
   const parsedDiscount = Math.min(Math.max(0, Number(discountInput) || 0), subtotal);
   const taxableAmount = Math.max(0, subtotal - parsedDiscount);
-  const gstAmount = activeGstRate > 0 ? Number(((taxableAmount * activeGstRate) / 100).toFixed(2)) : 0;
+  const gstAmount =
+    activeGstRate > 0 ? Number(((taxableAmount * activeGstRate) / 100).toFixed(2)) : 0;
   const grandTotal = Math.max(0, Number((taxableAmount + gstAmount).toFixed(2)));
 
   function addToCart(product: Product) {
@@ -174,21 +184,23 @@ export default function BillingPanel({
 
   const cartPanelContent = (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-200/80">
         <div className="flex items-center gap-2">
-          <ShoppingBag className="h-5 w-5 text-slate-900" />
-          <h2 className="font-bold text-slate-900">Current Bill</h2>
-          {totalItems > 0 && (
-            <span className="rounded-full bg-slate-900 px-2 py-0.5 text-xs font-semibold text-white">
-              {totalItems}
-            </span>
-          )}
+          <div className="h-8 w-8 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+            <ShoppingBag className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="font-bold text-slate-900 text-sm leading-tight">Current Bill</h2>
+            <p className="text-[11px] text-slate-500">
+              {totalItems === 0 ? "No items added" : `${totalItems} item${totalItems > 1 ? "s" : ""}`}
+            </p>
+          </div>
         </div>
         {cart.length > 0 && (
           <button
             type="button"
             onClick={clearCart}
-            className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
+            className="rounded-lg px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
           >
             Clear
           </button>
@@ -196,51 +208,59 @@ export default function BillingPanel({
       </div>
 
       {/* Cart Items */}
-      <div className="flex-1 overflow-y-auto py-3 space-y-2.5 min-h-[180px] max-h-[42dvh] lg:max-h-none">
+      <div className="flex-1 overflow-y-auto py-3 space-y-2 min-h-[160px] max-h-[40dvh] md:max-h-[calc(100dvh-26rem)]">
         {cart.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center py-8 text-slate-400">
-            <CupSoda className="h-8 w-8 mb-2 opacity-60" />
-            <p className="text-sm font-medium text-slate-500">Tap any juice or item to add</p>
+            <div className="h-12 w-12 rounded-2xl bg-slate-100 flex items-center justify-center mb-2.5">
+              <CupSoda className="h-6 w-6 opacity-60" />
+            </div>
+            <p className="text-sm font-semibold text-slate-600">Cart is empty</p>
+            <p className="text-xs text-slate-400 mt-0.5">Tap any menu item to start billing</p>
           </div>
         ) : (
           cart.map((item) => (
             <div
               key={item.product.id}
-              className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200/70 p-2.5"
+              className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50/90 border border-slate-200/70 p-2.5"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-900 truncate">{item.product.name}</p>
-                <p className="text-xs text-slate-500">{formatINR(item.product.price)} each</p>
+                <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
+                  {item.product.name}
+                </p>
+                <p className="text-[11px] text-slate-500">{formatINR(item.product.price)} each</p>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => updateQty(item.product.id, -1)}
-                  className="h-8 w-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  className="h-8 w-8 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 active:scale-95 transition cursor-pointer"
+                  aria-label="Decrease quantity"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
-                <span className="w-6 text-center text-sm font-bold text-slate-900">
+                <span className="w-6 text-center text-xs sm:text-sm font-bold text-slate-900">
                   {item.quantity}
                 </span>
                 <button
                   type="button"
                   onClick={() => updateQty(item.product.id, 1)}
-                  className="h-8 w-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  className="h-8 w-8 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 active:scale-95 transition cursor-pointer"
+                  aria-label="Increase quantity"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
               </div>
 
               <div className="text-right w-16 shrink-0">
-                <p className="text-sm font-bold text-slate-900">
+                <p className="text-xs sm:text-sm font-bold text-slate-900">
                   {formatINR(item.product.price * item.quantity)}
                 </p>
                 <button
                   type="button"
                   onClick={() => removeItem(item.product.id)}
                   className="text-[11px] text-rose-500 hover:text-rose-700 inline-flex items-center gap-0.5 cursor-pointer"
+                  title="Remove item"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -250,31 +270,33 @@ export default function BillingPanel({
         )}
       </div>
 
-      {/* Discount & Payment */}
-      <div className="pt-3 border-t border-slate-200 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <label className="text-xs font-semibold text-slate-600">Discount (₹)</label>
-          <input
-            type="number"
-            min="0"
-            value={discountInput}
-            onChange={(e) => setDiscountInput(e.target.value)}
-            placeholder="0"
-            className="w-28 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-right text-sm font-semibold outline-none focus:border-slate-900 focus:bg-white"
-          />
-        </div>
+      {/* Discount, GST & Payment */}
+      <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+            <label className="text-[11px] font-semibold text-slate-600 shrink-0">Disc ₹</label>
+            <input
+              type="number"
+              min="0"
+              value={discountInput}
+              onChange={(e) => setDiscountInput(e.target.value)}
+              placeholder="0"
+              className="w-full min-w-0 bg-transparent text-right text-xs sm:text-sm font-bold text-slate-900 outline-none"
+            />
+          </div>
 
-        <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 cursor-pointer">
-          <span className="text-xs font-semibold text-slate-700">
-            Include GST ({Number(shopSettings?.gst_rate ?? 5)}%)
-          </span>
-          <input
-            type="checkbox"
-            checked={gstEnabled}
-            onChange={(e) => setGstOverride(e.target.checked)}
-            className="h-4 w-4 accent-slate-900"
-          />
-        </label>
+          <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 cursor-pointer">
+            <span className="text-[11px] font-semibold text-slate-700 truncate">
+              GST ({Number(shopSettings?.gst_rate ?? 5)}%)
+            </span>
+            <input
+              type="checkbox"
+              checked={gstEnabled}
+              onChange={(e) => setGstOverride(e.target.checked)}
+              className="h-4 w-4 accent-slate-900 shrink-0"
+            />
+          </label>
+        </div>
 
         <div className="grid grid-cols-3 gap-1.5">
           {PAYMENT_METHODS.map((pm) => {
@@ -285,9 +307,9 @@ export default function BillingPanel({
                 key={pm.id}
                 type="button"
                 onClick={() => setPaymentMethod(pm.id)}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold border transition cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold border transition cursor-pointer ${
                   active
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-slate-900 text-white border-slate-900 shadow-xs"
                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                 }`}
               >
@@ -298,10 +320,10 @@ export default function BillingPanel({
           })}
         </div>
 
-        <div className="space-y-1 text-sm">
+        <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3 space-y-1 text-xs sm:text-sm">
           <div className="flex justify-between text-slate-500">
             <span>Subtotal</span>
-            <span>{formatINR(subtotal)}</span>
+            <span className="font-medium text-slate-700">{formatINR(subtotal)}</span>
           </div>
           {parsedDiscount > 0 && (
             <div className="flex justify-between text-emerald-700 font-medium">
@@ -315,9 +337,9 @@ export default function BillingPanel({
               <span>{formatINR(gstAmount)}</span>
             </div>
           )}
-          <div className="flex justify-between text-lg font-extrabold text-slate-900 pt-1 border-t border-slate-100">
+          <div className="flex justify-between text-base sm:text-lg font-extrabold text-slate-900 pt-1.5 border-t border-slate-200/80">
             <span>Total</span>
-            <span>{formatINR(grandTotal)}</span>
+            <span className="text-emerald-700">{formatINR(grandTotal)}</span>
           </div>
         </div>
 
@@ -331,7 +353,7 @@ export default function BillingPanel({
           type="button"
           disabled={cart.length === 0 || submitting}
           onClick={handleCheckout}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.99] transition cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.99] transition cursor-pointer"
         >
           {submitting ? (
             <>
@@ -348,11 +370,11 @@ export default function BillingPanel({
 
   return (
     <div className="max-w-7xl mx-auto">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
         {/* Left: Menu Selection */}
-        <div className="lg:col-span-7 xl:col-span-8 space-y-3">
+        <div className="md:col-span-7 lg:col-span-8 space-y-3.5">
           {/* Search & Categories */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-3">
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-3.5 space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="relative">
               <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -360,11 +382,21 @@ export default function BillingPanel({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search juices, shakes, snacks..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white transition"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
               {categoryNames.map((cat) => {
                 const active = selectedCategory === cat;
                 return (
@@ -372,13 +404,16 @@ export default function BillingPanel({
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                       active
-                        ? "bg-slate-900 text-white"
+                        ? "bg-slate-900 text-white shadow-2xs"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    {cat}
+                    {cat !== "All" && (
+                      <span className={`h-2 w-2 rounded-full ${getCategoryDotClass(cat)}`} />
+                    )}
+                    <span>{cat}</span>
                   </button>
                 );
               })}
@@ -407,8 +442,17 @@ export default function BillingPanel({
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center space-y-2">
+              <p className="font-semibold text-slate-800 text-sm">No matching items</p>
+              <p className="text-xs text-slate-500">Try clearing your search or choosing All.</p>
+            </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 pb-20 lg:pb-0">
+            <div
+              className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 ${
+                totalItems > 0 ? "pb-24 md:pb-0" : "pb-4 md:pb-0"
+              }`}
+            >
               {filteredProducts.map((product) => {
                 const qty = cartQtyMap.get(product.id) ?? 0;
                 return (
@@ -417,37 +461,41 @@ export default function BillingPanel({
                     type="button"
                     disabled={!product.is_available}
                     onClick={() => addToCart(product)}
-                    className={`relative text-left rounded-2xl border p-3.5 flex flex-col justify-between min-h-[104px] transition ${
+                    className={`relative text-left rounded-2xl border p-3.5 flex flex-col justify-between min-h-[112px] transition ${
                       product.is_available
                         ? qty > 0
-                          ? "bg-emerald-50/50 border-emerald-500 shadow-xs active:scale-[0.98] cursor-pointer"
-                          : "bg-white border-slate-200 hover:border-slate-400 active:scale-[0.98] cursor-pointer"
+                          ? "bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/30 shadow-xs active:scale-[0.98] cursor-pointer"
+                          : "bg-white border-slate-200/90 hover:border-slate-400 hover:shadow-xs active:scale-[0.98] cursor-pointer"
                         : "bg-slate-100 border-slate-200 opacity-55 cursor-not-allowed"
                     }`}
                   >
                     {qty > 0 && (
-                      <span className="absolute -top-2 -right-2 h-6 min-w-6 px-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shadow">
+                      <span className="absolute -top-2 -right-2 h-6 min-w-6 px-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shadow-sm">
                         {qty}
                       </span>
                     )}
                     <div>
                       <span
-                        className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getCategoryBadgeClass(
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold max-w-full truncate ${getCategoryBadgeClass(
                           product.category
                         )}`}
                       >
                         {product.category}
                       </span>
-                      <p className="mt-1.5 text-sm font-bold text-slate-900 line-clamp-2">
+                      <p className="mt-2 text-xs sm:text-sm font-bold text-slate-900 line-clamp-2 leading-snug">
                         {product.name}
                       </p>
                     </div>
-                    <div className="mt-2 flex items-center justify-between">
-                      <span className="text-base font-extrabold text-slate-900">
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="text-sm sm:text-base font-extrabold text-slate-900">
                         {formatINR(product.price)}
                       </span>
-                      {!product.is_available && (
+                      {!product.is_available ? (
                         <span className="text-[10px] font-semibold text-rose-600">Out</span>
+                      ) : (
+                        <span className="h-6 w-6 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold">
+                          +
+                        </span>
                       )}
                     </div>
                   </button>
@@ -457,22 +505,22 @@ export default function BillingPanel({
           )}
         </div>
 
-        {/* Right: Tablet/Desktop Persistent Cart */}
-        <div className="hidden lg:block lg:col-span-5 xl:col-span-4 sticky top-20 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs min-h-[calc(100dvh-7rem)]">
+        {/* Right: Tablet (768px+) & Desktop Persistent Cart */}
+        <div className="hidden md:block md:col-span-5 lg:col-span-4 sticky top-20 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs min-h-[calc(100dvh-7rem)]">
           {cartPanelContent}
         </div>
       </div>
 
-      {/* Mobile / Small Tablet Sticky Cart Bar */}
+      {/* Mobile Sticky Cart Bar */}
       {totalItems > 0 && (
-        <div className="lg:hidden fixed bottom-20 inset-x-3 z-20">
+        <div className="md:hidden fixed bottom-20 inset-x-3 z-20">
           <button
             type="button"
             onClick={() => setMobileCartOpen(true)}
-            className="w-full flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-3.5 text-white shadow-lg active:scale-[0.99] transition"
+            className="w-full flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-3.5 text-white shadow-xl shadow-slate-900/20 active:scale-[0.99] transition cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
-              <span className="rounded-lg bg-white/15 px-2.5 py-1 text-xs font-bold">
+              <span className="rounded-lg bg-emerald-500 px-2.5 py-1 text-xs font-bold text-white">
                 {totalItems} {totalItems === 1 ? "item" : "items"}
               </span>
               <span className="text-sm font-semibold">View Bill</span>
@@ -484,13 +532,15 @@ export default function BillingPanel({
 
       {/* Mobile Cart Drawer */}
       {mobileCartOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex items-end bg-slate-900/50 backdrop-blur-[1px]">
+        <div className="md:hidden fixed inset-0 z-50 flex items-end bg-slate-900/50 backdrop-blur-[2px]">
           <div className="w-full rounded-t-3xl bg-white p-5 shadow-2xl max-h-[88dvh] flex flex-col">
-            <div className="flex justify-end mb-1">
+            <div className="flex items-center justify-between mb-1">
+              <div className="h-1 w-10 rounded-full bg-slate-300 mx-auto" />
               <button
                 type="button"
                 onClick={() => setMobileCartOpen(false)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close cart"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -502,8 +552,8 @@ export default function BillingPanel({
 
       {/* Receipt Preview Modal */}
       {completedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-emerald-700 font-bold">
                 <CheckCircle2 className="h-5 w-5" />
@@ -519,7 +569,7 @@ export default function BillingPanel({
             </div>
 
             {/* 58mm Thermal Receipt Preview */}
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 font-mono text-xs text-slate-800 space-y-2">
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 font-mono text-xs text-slate-800 space-y-2">
               <div className="text-center space-y-0.5">
                 <div className="relative h-9 w-36 mx-auto mb-1">
                   <Image
@@ -587,15 +637,14 @@ export default function BillingPanel({
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2">
-              {onPrintBluetooth && (
+              {onPrintBluetooth && printerConnected && (
                 <button
                   type="button"
                   onClick={() => onPrintBluetooth(completedOrder)}
-                  disabled={!printerConnected}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 py-2.5 px-3 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-45 cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 py-2.5 px-3 text-xs font-semibold text-white hover:bg-sky-700 cursor-pointer"
                 >
                   <Printer className="h-4 w-4" />
-                  <span>{printerConnected ? "BT Print 58mm" : "BT Printer Off"}</span>
+                  <span>BT Print</span>
                 </button>
               )}
               <button

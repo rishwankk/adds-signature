@@ -72,7 +72,10 @@ export default function SettingsPanel({
     setSaveMsg(null);
     setSaveErr(null);
 
-    const res = await saveShopSettings(form);
+    const res = await saveShopSettings({
+      ...form,
+      pos_password: settings.pos_password,
+    });
     setSaving(false);
 
     if (res.error) {
@@ -90,9 +93,9 @@ export default function SettingsPanel({
   return (
     <div className="max-w-4xl mx-auto space-y-5">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Settings</h1>
+        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Settings</h1>
         <p className="text-xs sm:text-sm text-slate-500">
-          Bluetooth thermal printer connection &amp; ADSS Signature Food Studio receipt details
+          Bluetooth thermal printer, receipt preferences &amp; POS security
         </p>
       </div>
 
@@ -423,7 +426,7 @@ export default function SettingsPanel({
           }
 
           setPwSaving(true);
-          const updated: ShopSettings = { ...form, pos_password: newPw };
+          const updated: ShopSettings = { ...settings, pos_password: newPw };
           const res = await saveShopSettings(updated);
           setPwSaving(false);
 

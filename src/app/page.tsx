@@ -36,6 +36,7 @@ export default function HomePage() {
   const [dataSource, setDataSource] = useState<"supabase" | "local">("local");
   const [ordersSource, setOrdersSource] = useState<"supabase" | "local">("local");
   const [dbError, setDbError] = useState<string | null>(null);
+  const [ordersDbError, setOrdersDbError] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
 
@@ -72,6 +73,7 @@ export default function HomePage() {
     const res = await fetchOrders();
     setOrders(res.data);
     setOrdersSource(res.source);
+    setOrdersDbError(res.error || null);
     setOrdersLoading(false);
   }, []);
 
@@ -92,6 +94,7 @@ export default function HomePage() {
       setLoading(false);
       setOrders(ordRes.data);
       setOrdersSource(ordRes.source);
+      setOrdersDbError(ordRes.error || null);
       setOrdersLoading(false);
       setShopSettings(settingsRes.data);
       setAuthenticated(isAuthCookieValid(settingsRes.data.pos_password || "password"));
@@ -214,6 +217,7 @@ export default function HomePage() {
           orders={orders}
           loading={ordersLoading}
           dataSource={ordersSource}
+          dbError={ordersDbError}
           onRefresh={loadOrdersData}
           printerConnected={printerConnected}
           onPrintBluetooth={handlePrintBluetooth}

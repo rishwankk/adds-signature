@@ -22,6 +22,7 @@ import {
   deleteProduct,
   formatINR,
   getCategoryBadgeClass,
+  getCategoryDotClass,
   seedSampleProducts,
   updateProduct,
 } from "@/lib/pos-data";
@@ -53,7 +54,6 @@ export default function ProductsPanel({
   products,
   categories,
   loading,
-  dataSource,
   dbError,
   onRefresh,
 }: ProductsPanelProps) {
@@ -84,6 +84,11 @@ export default function ProductsPanel({
     });
     return Array.from(names);
   }, [categories, products]);
+
+  const inStockCount = useMemo(
+    () => products.filter((p) => p.is_available).length,
+    [products]
+  );
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -201,17 +206,28 @@ export default function ProductsPanel({
 
   return (
     <div className="max-w-6xl mx-auto space-y-4">
-      {/* Header & Primary Action */}
+      {/* Header & Primary Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Product Menu</h1>
-          <p className="text-xs sm:text-sm text-slate-500">
-            Manage juices, shakes, smoothies &amp; snacks ({products.length} items •{" "}
-            {dataSource === "supabase" ? "Synced with Supabase" : "Local Mode"})
-          </p>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+            Product Menu
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span className="font-medium">{products.length} items</span>
+            <span>•</span>
+            <span className="text-emerald-700 font-semibold">{inStockCount} in stock</span>
+            {products.length - inStockCount > 0 && (
+              <>
+                <span>•</span>
+                <span className="text-rose-600 font-semibold">
+                  {products.length - inStockCount} out
+                </span>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -219,7 +235,7 @@ export default function ProductsPanel({
               setCatInput("");
               setCatModalOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
           >
             <Tag className="h-4 w-4" />
             <span>Categories</span>
@@ -228,7 +244,7 @@ export default function ProductsPanel({
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-xs hover:bg-slate-800 active:scale-[0.99] transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-slate-800 active:scale-[0.99] transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>Add Product</span>
@@ -238,17 +254,18 @@ export default function ProductsPanel({
 
       {/* DB warning if any */}
       {dbError && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs sm:text-sm text-amber-900">
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs sm:text-sm text-amber-900">
           <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
           <div>
-            <span className="font-semibold">Supabase notice:</span> {dbError}. Showing local fallback until{" "}
-            <code className="rounded bg-amber-100 px-1 font-mono text-xs">supabase/schema.sql</code> is executed.
+            <span className="font-semibold">Database notice:</span> {dbError}. Run{" "}
+            <code className="rounded bg-amber-100 px-1 font-mono text-xs">supabase/schema.sql</code>{" "}
+            in Supabase SQL Editor to sync live.
           </div>
         </div>
       )}
 
       {/* Search + Category Filter Pills */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 space-y-3">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-4 space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="relative">
           <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -256,11 +273,21 @@ export default function ProductsPanel({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search juice, shake, or category..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white transition"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white transition"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {["All", ...categoryNames].map((cat) => {
             const active = selectedCategory === cat;
             return (
@@ -268,13 +295,16 @@ export default function ProductsPanel({
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                   active
                     ? "bg-slate-900 text-white"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                {cat}
+                {cat !== "All" && (
+                  <span className={`h-2 w-2 rounded-full ${getCategoryDotClass(cat)}`} />
+                )}
+                <span>{cat}</span>
               </button>
             );
           })}
@@ -316,7 +346,11 @@ export default function ProductsPanel({
                 disabled={seeding}
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               >
-                {seeding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {seeding ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
                 <span>Load Sample Juice Menu</span>
               </button>
             </div>
@@ -329,7 +363,7 @@ export default function ProductsPanel({
               key={product.id}
               className={`rounded-2xl border bg-white p-4 flex flex-col justify-between gap-3 transition ${
                 product.is_available
-                  ? "border-slate-200 shadow-2xs"
+                  ? "border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300"
                   : "border-slate-200/80 bg-slate-50/70 opacity-75"
               }`}
             >
@@ -342,18 +376,18 @@ export default function ProductsPanel({
                   >
                     {product.category}
                   </span>
-                  <h3 className="mt-1.5 font-semibold text-slate-900 truncate">{product.name}</h3>
+                  <h3 className="mt-2 font-bold text-slate-900 truncate">{product.name}</h3>
                 </div>
-                <span className="text-lg font-bold text-slate-900 shrink-0">
+                <span className="text-lg font-extrabold text-slate-900 shrink-0">
                   {formatINR(product.price)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+              <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 gap-2">
                 <button
                   type="button"
                   onClick={() => handleToggleAvailability(product)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
                     product.is_available
                       ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                       : "bg-rose-50 text-rose-700 border border-rose-200"
@@ -371,7 +405,7 @@ export default function ProductsPanel({
                   <button
                     type="button"
                     onClick={() => openEditModal(product)}
-                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
+                    className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
                     title="Edit product"
                   >
                     <Pencil className="h-4 w-4" />
@@ -382,14 +416,14 @@ export default function ProductsPanel({
                       <button
                         type="button"
                         onClick={() => handleDelete(product.id)}
-                        className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                        className="rounded-xl bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
                       >
                         Delete
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="rounded-lg bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 cursor-pointer"
+                        className="rounded-xl bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -398,7 +432,7 @@ export default function ProductsPanel({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(product.id)}
-                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
+                      className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
                       title="Delete product"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -411,10 +445,10 @@ export default function ProductsPanel({
         </div>
       )}
 
-      {/* Add / Edit Modal (Bottom sheet on mobile, centered dialog on tablet/desktop) */}
+      {/* Add / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-0 sm:p-4">
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-xl space-y-4 max-h-[90dvh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4">
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">
                 {editingProduct ? "Edit Product" : "Add New Product"}
@@ -515,7 +549,9 @@ export default function ProductsPanel({
                 <input
                   type="checkbox"
                   checked={form.is_available}
-                  onChange={(e) => setForm((prev) => ({ ...prev, is_available: e.target.checked }))}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, is_available: e.target.checked }))
+                  }
                   className="h-4 w-4 accent-slate-900"
                 />
               </label>
@@ -544,8 +580,8 @@ export default function ProductsPanel({
 
       {/* Manage Categories Modal */}
       {catModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-0 sm:p-4">
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-xl space-y-4 max-h-[85dvh] flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4">
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 sm:p-6 shadow-2xl space-y-4 max-h-[85dvh] flex flex-col">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">Manage Categories</h2>
               <button
@@ -584,7 +620,7 @@ export default function ProductsPanel({
                 type="text"
                 value={catInput}
                 onChange={(e) => setCatInput(e.target.value)}
-                placeholder="New category name (e.g., Falooda)"
+                placeholder="New category (e.g., Falooda)"
                 className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-slate-900"
               />
               <button
@@ -592,7 +628,11 @@ export default function ProductsPanel({
                 disabled={catSaving || !catInput.trim()}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-45 cursor-pointer"
               >
-                {catSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                {catSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
                 <span>Add</span>
               </button>
             </form>

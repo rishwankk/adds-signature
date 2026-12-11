@@ -41,8 +41,9 @@ export const SAMPLE_PRODUCTS: Omit<Product, "id" | "created_at">[] = [
   { name: "Veg Club Sandwich", category: "Snacks & Bites", price: 95, is_available: true },
 ];
 
-export function formatINR(amount: number): string {
-  const value = Number.isFinite(amount) ? amount : 0;
+export function formatINR(amount: number | string | null | undefined): string {
+  const num = Number(amount);
+  const value = Number.isFinite(num) ? num : 0;
   return `₹${value.toFixed(value % 1 === 0 ? 0 : 2)}`;
 }
 
@@ -54,6 +55,16 @@ export function getCategoryBadgeClass(category: string): string {
   if (lower.includes("mojito") || lower.includes("cooler")) return "bg-sky-50 text-sky-700 border-sky-200";
   if (lower.includes("snack") || lower.includes("bite")) return "bg-orange-50 text-orange-700 border-orange-200";
   return "bg-slate-100 text-slate-600 border-slate-200";
+}
+
+export function getCategoryDotClass(category: string): string {
+  const lower = category.toLowerCase();
+  if (lower.includes("juice")) return "bg-emerald-500";
+  if (lower.includes("shake")) return "bg-amber-500";
+  if (lower.includes("smoothie")) return "bg-violet-500";
+  if (lower.includes("mojito") || lower.includes("cooler")) return "bg-sky-500";
+  if (lower.includes("snack") || lower.includes("bite")) return "bg-orange-500";
+  return "bg-slate-400";
 }
 
 function readLocal<T>(key: string, fallback: T): T {
@@ -466,6 +477,8 @@ export async function fetchOrders(): Promise<{
     ...ord,
     subtotal: Number(ord.subtotal),
     discount: Number(ord.discount),
+    gst_rate: Number(ord.gst_rate ?? 0),
+    gst_amount: Number(ord.gst_amount ?? 0),
     total: Number(ord.total),
     items: (ord.items ?? []).map((it) => ({
       ...it,

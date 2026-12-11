@@ -64,6 +64,15 @@ create table if not exists shop_settings (
   updated_at timestamptz not null default now()
 );
 
+-- Safe column upgrades if tables already exist from an earlier setup
+alter table orders add column if not exists gst_rate numeric(5, 2) not null default 0;
+alter table orders add column if not exists gst_amount numeric(10, 2) not null default 0;
+alter table shop_settings add column if not exists show_tagline boolean not null default false;
+alter table shop_settings add column if not exists gst_enabled boolean not null default false;
+alter table shop_settings add column if not exists gst_rate numeric(5, 2) not null default 5;
+alter table shop_settings add column if not exists gst_number text not null default '';
+alter table shop_settings add column if not exists pos_password text not null default 'password';
+
 -- Seed default categories
 insert into categories (name, sort_order) values
   ('Fresh Juices', 1),
