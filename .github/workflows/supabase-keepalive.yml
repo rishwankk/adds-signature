@@ -1,0 +1,32 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs every 3 days at 09:00 UTC so Supabase free tier never pauses after 7 days
+    - cron: "0 9 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          APP_KEEPALIVE_URL: ${{ secrets.APP_KEEPALIVE_URL }}
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
+            echo "Pinging Supabase shop_settings..."
+            curl -fsS -o /dev/null \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+              "$SUPABASE_URL/rest/v1/shop_settings?select=id&limit=1"
+            echo "Supabase ping succeeded."
+          elif [ -n "$APP_KEEPALIVE_URL" ]; then
+            echo "Pinging App keep-alive endpoint..."
+            curl -fsS "$APP_KEEPALIVE_URL"
+          else
+            echo "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (or APP_KEEPALIVE_URL) in GitHub Repository Secrets."
+            exit 0
+          fi

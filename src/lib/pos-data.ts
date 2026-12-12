@@ -107,6 +107,7 @@ export async function fetchCategories(): Promise<{ data: Category[]; source: "su
   }
 
   const list = (data as Category[]) ?? [];
+  writeLocal(LOCAL_CATEGORIES_KEY, list);
   return { data: list, source: "supabase" };
 }
 
@@ -175,6 +176,7 @@ export async function fetchProducts(): Promise<{ data: Product[]; source: "supab
     ...p,
     price: Number(p.price),
   }));
+  writeLocal(LOCAL_PRODUCTS_KEY, normalized);
   return { data: normalized, source: "supabase" };
 }
 
@@ -487,6 +489,7 @@ export async function fetchOrders(): Promise<{
     })),
   }));
 
+  writeLocal(LOCAL_ORDERS_KEY, normalized);
   return { data: normalized, source: "supabase" };
 }
 
@@ -515,17 +518,19 @@ export async function fetchShopSettings(): Promise<{
   }
 
   const localSaved = readLocal<Partial<ShopSettings>>(LOCAL_SETTINGS_KEY, {});
+  const merged: ShopSettings = {
+    ...DEFAULT_SETTINGS,
+    ...localSaved,
+    ...(data as ShopSettings),
+    show_tagline: Boolean((data as ShopSettings).show_tagline ?? localSaved.show_tagline ?? false),
+    gst_enabled: Boolean((data as ShopSettings).gst_enabled ?? localSaved.gst_enabled ?? false),
+    gst_rate: Number((data as ShopSettings).gst_rate ?? localSaved.gst_rate ?? 5),
+    gst_number: (data as ShopSettings).gst_number ?? localSaved.gst_number ?? "",
+    pos_password: (data as ShopSettings).pos_password ?? localSaved.pos_password ?? "password",
+  };
+  writeLocal(LOCAL_SETTINGS_KEY, merged);
   return {
-    data: {
-      ...DEFAULT_SETTINGS,
-      ...localSaved,
-      ...(data as ShopSettings),
-      show_tagline: Boolean((data as ShopSettings).show_tagline ?? localSaved.show_tagline ?? false),
-      gst_enabled: Boolean((data as ShopSettings).gst_enabled ?? localSaved.gst_enabled ?? false),
-      gst_rate: Number((data as ShopSettings).gst_rate ?? localSaved.gst_rate ?? 5),
-      gst_number: (data as ShopSettings).gst_number ?? localSaved.gst_number ?? "",
-      pos_password: (data as ShopSettings).pos_password ?? localSaved.pos_password ?? "password",
-    },
+    data: merged,
     source: "supabase",
   };
 }

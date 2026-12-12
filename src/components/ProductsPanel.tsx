@@ -448,7 +448,7 @@ export default function ProductsPanel({
       {/* Add / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4">
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
+          <div className="animate-sheet-in sm:animate-pop-in w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">
                 {editingProduct ? "Edit Product" : "Add New Product"}
@@ -581,7 +581,7 @@ export default function ProductsPanel({
       {/* Manage Categories Modal */}
       {catModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4">
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 sm:p-6 shadow-2xl space-y-4 max-h-[85dvh] flex flex-col">
+          <div className="animate-sheet-in sm:animate-pop-in w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 sm:p-6 shadow-2xl space-y-4 max-h-[85dvh] flex flex-col">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">Manage Categories</h2>
               <button

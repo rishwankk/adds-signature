@@ -461,16 +461,21 @@ export default function BillingPanel({
                     type="button"
                     disabled={!product.is_available}
                     onClick={() => addToCart(product)}
-                    className={`relative text-left rounded-2xl border p-3.5 flex flex-col justify-between min-h-[112px] transition ${
+                    className={`group relative overflow-hidden text-left rounded-2xl border p-3.5 flex flex-col justify-between min-h-[116px] transition-all duration-150 ${
                       product.is_available
                         ? qty > 0
-                          ? "bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/30 shadow-xs active:scale-[0.98] cursor-pointer"
-                          : "bg-white border-slate-200/90 hover:border-slate-400 hover:shadow-xs active:scale-[0.98] cursor-pointer"
+                          ? "bg-emerald-50/75 border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm hover:-translate-y-0.5 active:scale-[0.97] cursor-pointer"
+                          : "bg-white border-slate-200/90 hover:border-slate-300 hover:-translate-y-0.5 hover:shadow-md hover:shadow-slate-900/5 active:scale-[0.97] cursor-pointer"
                         : "bg-slate-100 border-slate-200 opacity-55 cursor-not-allowed"
                     }`}
                   >
+                    <span
+                      className={`absolute top-0 inset-x-0 h-1 ${
+                        qty > 0 ? "bg-emerald-500" : getCategoryDotClass(product.category)
+                      }`}
+                    />
                     {qty > 0 && (
-                      <span className="absolute -top-2 -right-2 h-6 min-w-6 px-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shadow-sm">
+                      <span className="animate-pop-in absolute top-2.5 right-2.5 h-6 min-w-6 px-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shadow-sm">
                         {qty}
                       </span>
                     )}
@@ -513,11 +518,11 @@ export default function BillingPanel({
 
       {/* Mobile Sticky Cart Bar */}
       {totalItems > 0 && (
-        <div className="md:hidden fixed bottom-20 inset-x-3 z-20">
+        <div className="md:hidden fixed bottom-20 inset-x-3 z-20 animate-sheet-in">
           <button
             type="button"
             onClick={() => setMobileCartOpen(true)}
-            className="w-full flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-3.5 text-white shadow-xl shadow-slate-900/20 active:scale-[0.99] transition cursor-pointer"
+            className="w-full flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-3.5 text-white shadow-xl shadow-slate-900/25 active:scale-[0.98] transition-transform cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
               <span className="rounded-lg bg-emerald-500 px-2.5 py-1 text-xs font-bold text-white">
@@ -533,7 +538,7 @@ export default function BillingPanel({
       {/* Mobile Cart Drawer */}
       {mobileCartOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex items-end bg-slate-900/50 backdrop-blur-[2px]">
-          <div className="w-full rounded-t-3xl bg-white p-5 shadow-2xl max-h-[88dvh] flex flex-col">
+          <div className="animate-sheet-in w-full rounded-t-3xl bg-white p-5 shadow-2xl max-h-[88dvh] flex flex-col">
             <div className="flex items-center justify-between mb-1">
               <div className="h-1 w-10 rounded-full bg-slate-300 mx-auto" />
               <button
@@ -553,7 +558,7 @@ export default function BillingPanel({
       {/* Receipt Preview Modal */}
       {completedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto">
+          <div className="animate-pop-in w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-emerald-700 font-bold">
                 <CheckCircle2 className="h-5 w-5" />

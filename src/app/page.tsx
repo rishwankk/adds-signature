@@ -101,8 +101,14 @@ export default function HomePage() {
       setAuthChecked(true);
     }
     void init();
+    // Keep Supabase active in background on startup & every 12h if POS stays open
+    void fetch("/api/keep-alive", { cache: "no-store" }).catch(() => {});
+    const keepAliveTimer = window.setInterval(() => {
+      void fetch("/api/keep-alive", { cache: "no-store" }).catch(() => {});
+    }, 12 * 60 * 60 * 1000);
     return () => {
       active = false;
+      window.clearInterval(keepAliveTimer);
     };
   }, []);
 
