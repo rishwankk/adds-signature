@@ -9,7 +9,7 @@ import SettingsPanel from "@/components/SettingsPanel";
 import LoginScreen from "@/components/LoginScreen";
 import { clearAuthCookie, isAuthCookieValid, setAuthCookie } from "@/lib/auth";
 import { Loader2 } from "lucide-react";
-import { getSupabaseClient } from "@/lib/supabase";
+import { ensureSupabaseClient, getSupabaseClient } from "@/lib/supabase";
 import {
   DEFAULT_SETTINGS,
   deleteOrder,
@@ -97,6 +97,9 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
+    let activeChannel: ReturnType<NonNullable<ReturnType<typeof getSupabaseClient>>["channel"]> | null = null;
+    let activeClient: ReturnType<typeof getSupabaseClient> = null;
+
     const fallbackTimer = window.setTimeout(() => {
       if (!active) return;
       setAuthenticated((prev) => prev || isAuthCookieValid(DEFAULT_SETTINGS.pos_password || "password"));
@@ -105,6 +108,28 @@ export default function HomePage() {
 
     async function init() {
       try {
+        const supabase = await ensureSupabaseClient();
+        if (!active) return;
+
+        if (supabase) {
+          activeClient = supabase;
+          activeChannel = supabase
+            .channel("pos-realtime-sync")
+            .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => {
+              void loadMenuData(true);
+            })
+            .on("postgres_changes", { event: "*", schema: "public", table: "categories" }, () => {
+              void loadMenuData(true);
+            })
+            .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
+              void loadOrdersData(true);
+            })
+            .on("postgres_changes", { event: "*", schema: "public", table: "shop_settings" }, () => {
+              void loadSettingsData();
+            })
+            .subscribe();
+        }
+
         const settingsRes = await fetchShopSettings();
         if (!active) return;
         setShopSettings(settingsRes.data);
@@ -144,7 +169,7 @@ export default function HomePage() {
       void fetch("/api/keep-alive", { cache: "no-store" }).catch(() => {});
     }, 12 * 60 * 60 * 1000);
 
-    // Cross-device sync: refresh on focus/visibility + 20s polling + Supabase Realtime
+    // Cross-device sync: refresh on focus/visibility + 10s polling
     const syncAll = () => {
       if (document.visibilityState === "hidden") return;
       void loadMenuData(true);
@@ -155,25 +180,6 @@ export default function HomePage() {
     document.addEventListener("visibilitychange", syncAll);
     const syncTimer = window.setInterval(syncAll, 10000);
 
-    const supabase = getSupabaseClient();
-    const channel = supabase
-      ? supabase
-          .channel("pos-realtime-sync")
-          .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => {
-            void loadMenuData(true);
-          })
-          .on("postgres_changes", { event: "*", schema: "public", table: "categories" }, () => {
-            void loadMenuData(true);
-          })
-          .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
-            void loadOrdersData(true);
-          })
-          .on("postgres_changes", { event: "*", schema: "public", table: "shop_settings" }, () => {
-            void loadSettingsData();
-          })
-          .subscribe()
-      : null;
-
     return () => {
       active = false;
       window.clearTimeout(fallbackTimer);
@@ -181,8 +187,8 @@ export default function HomePage() {
       window.clearInterval(syncTimer);
       window.removeEventListener("focus", syncAll);
       document.removeEventListener("visibilitychange", syncAll);
-      if (channel && supabase) {
-        void supabase.removeChannel(channel);
+      if (activeChannel && activeClient) {
+        void activeClient.removeChannel(activeChannel);
       }
     };
   }, [loadMenuData, loadOrdersData, loadSettingsData]);
@@ -315,6 +321,7 @@ export default function HomePage() {
         <SettingsPanel
           settings={shopSettings}
           onSettingsSaved={setShopSettings}
+          dataSource={dataSource}
           printerConnected={printerConnected}
           printerName={printerName}
           printerBusy={printerBusy}

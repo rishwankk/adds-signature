@@ -23,6 +23,7 @@ import { setAuthCookie } from "@/lib/auth";
 interface SettingsPanelProps {
   settings: ShopSettings;
   onSettingsSaved: (updated: ShopSettings) => void;
+  dataSource?: "supabase" | "local";
   printerConnected: boolean;
   printerName: string | null;
   printerBusy: boolean;
@@ -38,6 +39,7 @@ interface SettingsPanelProps {
 export default function SettingsPanel({
   settings,
   onSettingsSaved,
+  dataSource = "local",
   printerConnected,
   printerName,
   printerBusy,
@@ -546,9 +548,11 @@ export default function SettingsPanel({
               <Activity className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Database Keep-Alive</h2>
+              <h2 className="text-base font-bold text-slate-900">Database Sync &amp; Keep-Alive</h2>
               <p className="text-xs text-slate-500">
-                Automatic 3-day cron &amp; local offline cache prevent 7-day Supabase inactivity pauses
+                {dataSource === "supabase"
+                  ? "Connected to Supabase — cross-device sync is active"
+                  : "Local Only Mode — check NEXT_PUBLIC_SUPABASE_URL & ANON_KEY on your host"}
               </p>
             </div>
           </div>

@@ -4,11 +4,28 @@ import { createClient } from "@supabase/supabase-js";
 export async function GET() {
   await connection();
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+  let supabaseUrl = (
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    ""
+  ).trim();
+
+  if (/^postgres(ql)?:\/\//i.test(supabaseUrl)) {
+    const match =
+      supabaseUrl.match(/postgres\.([a-z0-9]+)/i) ||
+      supabaseUrl.match(/@db\.([a-z0-9]+)\.supabase\.co/i);
+    supabaseUrl = match?.[1] ? `https://${match[1]}.supabase.co` : "";
+  }
+
+  const supabaseAnonKey = (
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    ""
+  ).trim();
 
   if (
-    !supabaseUrl ||
+    !/^https?:\/\//i.test(supabaseUrl) ||
     !supabaseAnonKey ||
     supabaseUrl.includes("your-project-id") ||
     supabaseAnonKey.includes("your-anon-key")

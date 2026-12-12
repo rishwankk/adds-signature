@@ -53,6 +53,7 @@ export default function ProductsPanel({
   products,
   categories,
   loading,
+  dataSource,
   dbError,
   onRefresh,
 }: ProductsPanelProps) {
@@ -274,14 +275,14 @@ export default function ProductsPanel({
         </div>
       </div>
 
-      {/* DB warning if any */}
-      {dbError && (
+      {/* DB / Sync warning if any */}
+      {(dataSource === "local" || dbError) && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs sm:text-sm text-amber-900">
           <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
           <div>
-            <span className="font-semibold">Database notice:</span> {dbError}. Run{" "}
-            <code className="rounded bg-amber-100 px-1 font-mono text-xs">supabase/schema.sql</code>{" "}
-            in Supabase SQL Editor to sync live.
+            <span className="font-semibold">Not synced across devices (Local Only):</span>{" "}
+            {dbError ||
+              "Supabase environment variables are missing or invalid on this host. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY and redeploy."}
           </div>
         </div>
       )}
