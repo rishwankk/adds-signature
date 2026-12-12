@@ -112,6 +112,15 @@ alter table orders enable row level security;
 alter table order_items enable row level security;
 alter table shop_settings enable row level security;
 
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table categories, products, orders, order_items, shop_settings to anon, authenticated;
+
+drop policy if exists "Allow all on categories" on categories;
+drop policy if exists "Allow all on products" on products;
+drop policy if exists "Allow all on orders" on orders;
+drop policy if exists "Allow all on order_items" on order_items;
+drop policy if exists "Allow all on shop_settings" on shop_settings;
+
 create policy "Allow all on categories" on categories for all using (true) with check (true);
 create policy "Allow all on products" on products for all using (true) with check (true);
 create policy "Allow all on orders" on orders for all using (true) with check (true);
