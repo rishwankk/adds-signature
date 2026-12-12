@@ -21,26 +21,6 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   pos_password: "password",
 };
 
-export const DEFAULT_CATEGORIES: Category[] = [
-  { id: "cat-1", name: "Fresh Juices", sort_order: 1 },
-  { id: "cat-2", name: "Milkshakes", sort_order: 2 },
-  { id: "cat-3", name: "Smoothies", sort_order: 3 },
-  { id: "cat-4", name: "Mojitos & Coolers", sort_order: 4 },
-  { id: "cat-5", name: "Snacks & Bites", sort_order: 5 },
-];
-
-export const SAMPLE_PRODUCTS: Omit<Product, "id" | "created_at">[] = [
-  { name: "Fresh Watermelon Juice", category: "Fresh Juices", price: 60, is_available: true },
-  { name: "Sweet Lime (Mosambi) Juice", category: "Fresh Juices", price: 70, is_available: true },
-  { name: "Fresh Pomegranate Juice", category: "Fresh Juices", price: 110, is_available: true },
-  { name: "Mango Thick Shake", category: "Milkshakes", price: 110, is_available: true },
-  { name: "Oreo Crunch Shake", category: "Milkshakes", price: 120, is_available: true },
-  { name: "Avocado Honey Smoothie", category: "Smoothies", price: 140, is_available: true },
-  { name: "Virgin Mint Mojito", category: "Mojitos & Coolers", price: 80, is_available: true },
-  { name: "Blue Lagoon Cooler", category: "Mojitos & Coolers", price: 85, is_available: true },
-  { name: "Veg Club Sandwich", category: "Snacks & Bites", price: 95, is_available: true },
-];
-
 export function formatINR(amount: number | string | null | undefined): string {
   const num = Number(amount);
   const value = Number.isFinite(num) ? num : 0;
@@ -89,26 +69,34 @@ function writeLocal<T>(key: string, value: T): void {
 export async function fetchCategories(): Promise<{ data: Category[]; source: "supabase" | "local"; error?: string }> {
   const supabase = getSupabaseClient();
   if (!supabase) {
-    return { data: readLocal(LOCAL_CATEGORIES_KEY, DEFAULT_CATEGORIES), source: "local" };
+    return { data: readLocal(LOCAL_CATEGORIES_KEY, []), source: "local" };
   }
 
-  const { data, error } = await supabase
-    .from("categories")
-    .select("*")
-    .order("sort_order", { ascending: true })
-    .order("name", { ascending: true });
+  try {
+    const { data, error } = await supabase
+      .from("categories")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true });
 
-  if (error) {
+    if (error) {
+      return {
+        data: readLocal(LOCAL_CATEGORIES_KEY, []),
+        source: "local",
+        error: error.message,
+      };
+    }
+
+    const list = (data as Category[]) ?? [];
+    writeLocal(LOCAL_CATEGORIES_KEY, list);
+    return { data: list, source: "supabase" };
+  } catch (err) {
     return {
-      data: readLocal(LOCAL_CATEGORIES_KEY, DEFAULT_CATEGORIES),
+      data: readLocal(LOCAL_CATEGORIES_KEY, []),
       source: "local",
-      error: error.message,
+      error: err instanceof Error ? err.message : "Network error",
     };
   }
-
-  const list = (data as Category[]) ?? [];
-  writeLocal(LOCAL_CATEGORIES_KEY, list);
-  return { data: list, source: "supabase" };
 }
 
 export async function createCategory(name: string): Promise<{ data?: Category; error?: string }> {
@@ -117,7 +105,7 @@ export async function createCategory(name: string): Promise<{ data?: Category; e
 
   const supabase = getSupabaseClient();
   if (!supabase) {
-    const current = readLocal<Category[]>(LOCAL_CATEGORIES_KEY, DEFAULT_CATEGORIES);
+    const current = readLocal<Category[]>(LOCAL_CATEGORIES_KEY, []);
     const created: Category = {
       id: `cat-${Date.now()}`,
       name: trimmed,
@@ -140,7 +128,7 @@ export async function createCategory(name: string): Promise<{ data?: Category; e
 export async function deleteCategory(id: string): Promise<{ error?: string }> {
   const supabase = getSupabaseClient();
   if (!supabase || id.startsWith("cat-")) {
-    const current = readLocal<Category[]>(LOCAL_CATEGORIES_KEY, DEFAULT_CATEGORIES);
+    const current = readLocal<Category[]>(LOCAL_CATEGORIES_KEY, []);
     writeLocal(
       LOCAL_CATEGORIES_KEY,
       current.filter((c) => c.id !== id)
@@ -158,26 +146,34 @@ export async function fetchProducts(): Promise<{ data: Product[]; source: "supab
     return { data: readLocal<Product[]>(LOCAL_PRODUCTS_KEY, []), source: "local" };
   }
 
-  const { data, error } = await supabase
-    .from("products")
-    .select("*")
-    .order("category", { ascending: true })
-    .order("name", { ascending: true });
+  try {
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .order("category", { ascending: true })
+      .order("name", { ascending: true });
 
-  if (error) {
+    if (error) {
+      return {
+        data: readLocal<Product[]>(LOCAL_PRODUCTS_KEY, []),
+        source: "local",
+        error: error.message,
+      };
+    }
+
+    const normalized = ((data ?? []) as Product[]).map((p) => ({
+      ...p,
+      price: Number(p.price),
+    }));
+    writeLocal(LOCAL_PRODUCTS_KEY, normalized);
+    return { data: normalized, source: "supabase" };
+  } catch (err) {
     return {
       data: readLocal<Product[]>(LOCAL_PRODUCTS_KEY, []),
       source: "local",
-      error: error.message,
+      error: err instanceof Error ? err.message : "Network error",
     };
   }
-
-  const normalized = ((data ?? []) as Product[]).map((p) => ({
-    ...p,
-    price: Number(p.price),
-  }));
-  writeLocal(LOCAL_PRODUCTS_KEY, normalized);
-  return { data: normalized, source: "supabase" };
 }
 
 export async function createProduct(
@@ -262,38 +258,6 @@ export async function deleteProduct(id: string): Promise<{ error?: string }> {
 
   const { error } = await supabase.from("products").delete().eq("id", id);
   return error ? { error: error.message } : {};
-}
-
-export async function seedSampleProducts(): Promise<{ data?: Product[]; error?: string }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    const current = readLocal<Product[]>(LOCAL_PRODUCTS_KEY, []);
-    const seeded: Product[] = SAMPLE_PRODUCTS.map((item, idx) => ({
-      ...item,
-      id: `prod-seed-${Date.now()}-${idx}`,
-      created_at: new Date().toISOString(),
-    }));
-    const combined = [...current, ...seeded];
-    writeLocal(LOCAL_PRODUCTS_KEY, combined);
-    return { data: combined };
-  }
-
-  const { data, error } = await supabase
-    .from("products")
-    .insert(
-      SAMPLE_PRODUCTS.map((item) => ({
-        name: item.name,
-        category: item.category,
-        price: item.price,
-        is_available: item.is_available,
-      }))
-    )
-    .select();
-
-  if (error) return { error: error.message };
-  return {
-    data: ((data ?? []) as Product[]).map((p) => ({ ...p, price: Number(p.price) })),
-  };
 }
 
 function getTodayPrefix(): string {
@@ -461,36 +425,44 @@ export async function fetchOrders(): Promise<{
     return { data: readLocal<Order[]>(LOCAL_ORDERS_KEY, []), source: "local" };
   }
 
-  const { data, error } = await supabase
-    .from("orders")
-    .select("*, items:order_items(*)")
-    .order("created_at", { ascending: false })
-    .limit(200);
+  try {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("*, items:order_items(*)")
+      .order("created_at", { ascending: false })
+      .limit(200);
 
-  if (error) {
+    if (error) {
+      return {
+        data: readLocal<Order[]>(LOCAL_ORDERS_KEY, []),
+        source: "local",
+        error: error.message,
+      };
+    }
+
+    const normalized = ((data ?? []) as Order[]).map((ord) => ({
+      ...ord,
+      subtotal: Number(ord.subtotal),
+      discount: Number(ord.discount),
+      gst_rate: Number(ord.gst_rate ?? 0),
+      gst_amount: Number(ord.gst_amount ?? 0),
+      total: Number(ord.total),
+      items: (ord.items ?? []).map((it) => ({
+        ...it,
+        unit_price: Number(it.unit_price),
+        line_total: Number(it.line_total),
+      })),
+    }));
+
+    writeLocal(LOCAL_ORDERS_KEY, normalized);
+    return { data: normalized, source: "supabase" };
+  } catch (err) {
     return {
       data: readLocal<Order[]>(LOCAL_ORDERS_KEY, []),
       source: "local",
-      error: error.message,
+      error: err instanceof Error ? err.message : "Network error",
     };
   }
-
-  const normalized = ((data ?? []) as Order[]).map((ord) => ({
-    ...ord,
-    subtotal: Number(ord.subtotal),
-    discount: Number(ord.discount),
-    gst_rate: Number(ord.gst_rate ?? 0),
-    gst_amount: Number(ord.gst_amount ?? 0),
-    total: Number(ord.total),
-    items: (ord.items ?? []).map((it) => ({
-      ...it,
-      unit_price: Number(it.unit_price),
-      line_total: Number(it.line_total),
-    })),
-  }));
-
-  writeLocal(LOCAL_ORDERS_KEY, normalized);
-  return { data: normalized, source: "supabase" };
 }
 
 export async function fetchShopSettings(): Promise<{
@@ -503,36 +475,44 @@ export async function fetchShopSettings(): Promise<{
     return { data: readLocal<ShopSettings>(LOCAL_SETTINGS_KEY, DEFAULT_SETTINGS), source: "local" };
   }
 
-  const { data, error } = await supabase
-    .from("shop_settings")
-    .select("*")
-    .eq("id", 1)
-    .maybeSingle();
+  try {
+    const { data, error } = await supabase
+      .from("shop_settings")
+      .select("*")
+      .eq("id", 1)
+      .maybeSingle();
 
-  if (error || !data) {
+    if (error || !data) {
+      return {
+        data: { ...DEFAULT_SETTINGS, ...readLocal<ShopSettings>(LOCAL_SETTINGS_KEY, DEFAULT_SETTINGS) },
+        source: "local",
+        error: error?.message,
+      };
+    }
+
+    const localSaved = readLocal<Partial<ShopSettings>>(LOCAL_SETTINGS_KEY, {});
+    const merged: ShopSettings = {
+      ...DEFAULT_SETTINGS,
+      ...localSaved,
+      ...(data as ShopSettings),
+      show_tagline: Boolean((data as ShopSettings).show_tagline ?? localSaved.show_tagline ?? false),
+      gst_enabled: Boolean((data as ShopSettings).gst_enabled ?? localSaved.gst_enabled ?? false),
+      gst_rate: Number((data as ShopSettings).gst_rate ?? localSaved.gst_rate ?? 5),
+      gst_number: (data as ShopSettings).gst_number ?? localSaved.gst_number ?? "",
+      pos_password: (data as ShopSettings).pos_password ?? localSaved.pos_password ?? "password",
+    };
+    writeLocal(LOCAL_SETTINGS_KEY, merged);
+    return {
+      data: merged,
+      source: "supabase",
+    };
+  } catch (err) {
     return {
       data: { ...DEFAULT_SETTINGS, ...readLocal<ShopSettings>(LOCAL_SETTINGS_KEY, DEFAULT_SETTINGS) },
       source: "local",
-      error: error?.message,
+      error: err instanceof Error ? err.message : "Network error",
     };
   }
-
-  const localSaved = readLocal<Partial<ShopSettings>>(LOCAL_SETTINGS_KEY, {});
-  const merged: ShopSettings = {
-    ...DEFAULT_SETTINGS,
-    ...localSaved,
-    ...(data as ShopSettings),
-    show_tagline: Boolean((data as ShopSettings).show_tagline ?? localSaved.show_tagline ?? false),
-    gst_enabled: Boolean((data as ShopSettings).gst_enabled ?? localSaved.gst_enabled ?? false),
-    gst_rate: Number((data as ShopSettings).gst_rate ?? localSaved.gst_rate ?? 5),
-    gst_number: (data as ShopSettings).gst_number ?? localSaved.gst_number ?? "",
-    pos_password: (data as ShopSettings).pos_password ?? localSaved.pos_password ?? "password",
-  };
-  writeLocal(LOCAL_SETTINGS_KEY, merged);
-  return {
-    data: merged,
-    source: "supabase",
-  };
 }
 
 export async function saveShopSettings(

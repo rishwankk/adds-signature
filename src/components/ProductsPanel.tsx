@@ -7,12 +7,12 @@ import {
   Pencil,
   Trash2,
   CupSoda,
-  Sparkles,
   X,
   Check,
   Loader2,
   AlertCircle,
   Tag,
+  RefreshCw,
 } from "lucide-react";
 import type { Category, Product } from "@/types/pos";
 import {
@@ -23,7 +23,6 @@ import {
   formatINR,
   getCategoryBadgeClass,
   getCategoryDotClass,
-  seedSampleProducts,
   updateProduct,
 } from "@/lib/pos-data";
 
@@ -45,7 +44,7 @@ interface ProductFormState {
 
 const INITIAL_FORM: ProductFormState = {
   name: "",
-  category: "Fresh Juices",
+  category: "",
   price: "",
   is_available: true,
 };
@@ -63,7 +62,7 @@ export default function ProductsPanel({
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductFormState>(INITIAL_FORM);
   const [saving, setSaving] = useState(false);
-  const [seeding, setSeeding] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -106,10 +105,11 @@ export default function ProductsPanel({
     setEditingProduct(null);
     setForm({
       ...INITIAL_FORM,
-      category: categoryNames[0] || "Fresh Juices",
+      category: categoryNames[0] || "",
     });
     setErrorMsg(null);
-    setAddingCategory(false);
+    setAddingCategory(categoryNames.length === 0);
+    setNewCategoryName("");
     setModalOpen(true);
   }
 
@@ -140,12 +140,29 @@ export default function ProductsPanel({
       return;
     }
 
+    let targetCategory = form.category.trim();
+    if (addingCategory && newCategoryName.trim()) {
+      setSaving(true);
+      const catRes = await createCategory(newCategoryName);
+      if (catRes.error) {
+        setSaving(false);
+        setErrorMsg(catRes.error);
+        return;
+      }
+      targetCategory = catRes.data?.name || newCategoryName.trim();
+    }
+
+    if (!targetCategory) {
+      setErrorMsg("Please select or create a category.");
+      return;
+    }
+
     setSaving(true);
     setErrorMsg(null);
 
     const payload = {
       name: trimmedName,
-      category: form.category || "Fresh Juices",
+      category: targetCategory,
       price: parsedPrice,
       is_available: form.is_available,
     };
@@ -193,15 +210,10 @@ export default function ProductsPanel({
     await onRefresh();
   }
 
-  async function handleSeedSample() {
-    setSeeding(true);
-    const res = await seedSampleProducts();
-    setSeeding(false);
-    if (res.error) {
-      setErrorMsg(res.error);
-      return;
-    }
+  async function handleRefreshClick() {
+    setRefreshing(true);
     await onRefresh();
+    setRefreshing(false);
   }
 
   return (
@@ -227,7 +239,17 @@ export default function ProductsPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRefreshClick}
+            disabled={refreshing}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            title="Sync menu from database"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -235,7 +257,7 @@ export default function ProductsPanel({
               setCatInput("");
               setCatModalOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
           >
             <Tag className="h-4 w-4" />
             <span>Categories</span>
@@ -244,7 +266,7 @@ export default function ProductsPanel({
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-slate-800 active:scale-[0.99] transition cursor-pointer"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-slate-800 active:scale-[0.99] transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>Add Product</span>
@@ -327,7 +349,7 @@ export default function ProductsPanel({
           </h2>
           <p className="text-sm text-slate-500 max-w-md mx-auto">
             {products.length === 0
-              ? "Add your first juice or snack manually, or load a sample juice shop menu to get started fast."
+              ? "Add your categories and products to build your menu."
               : "Try clearing your search or switching the category filter."}
           </p>
           {products.length === 0 && (
@@ -339,19 +361,6 @@ export default function ProductsPanel({
               >
                 <Plus className="h-4 w-4" />
                 <span>Add First Product</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSeedSample}
-                disabled={seeding}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
-              >
-                {seeding ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="h-4 w-4" />
-                )}
-                <span>Load Sample Juice Menu</span>
               </button>
             </div>
           )}

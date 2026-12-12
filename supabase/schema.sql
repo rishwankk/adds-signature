@@ -73,36 +73,10 @@ alter table shop_settings add column if not exists gst_rate numeric(5, 2) not nu
 alter table shop_settings add column if not exists gst_number text not null default '';
 alter table shop_settings add column if not exists pos_password text not null default 'password';
 
--- Seed default categories
-insert into categories (name, sort_order) values
-  ('Fresh Juices', 1),
-  ('Milkshakes', 2),
-  ('Smoothies', 3),
-  ('Mojitos & Coolers', 4),
-  ('Snacks & Bites', 5)
-on conflict (name) do nothing;
-
 -- Seed default shop settings row
 insert into shop_settings (id, shop_name, tagline, receipt_footer, printer_width)
 values (1, 'ADSS Signature Food Studio', 'Fresh Juices & Food Studio', 'Thank you! Visit Again!', '58mm')
 on conflict (id) do nothing;
-
--- Seed sample juice shop products (only if products table is empty)
-insert into products (name, category, price, is_available)
-select v.name, v.category, v.price, v.is_available
-from (
-  values
-    ('Fresh Watermelon Juice', 'Fresh Juices', 60, true),
-    ('Sweet Lime (Mosambi) Juice', 'Fresh Juices', 70, true),
-    ('Fresh Pomegranate Juice', 'Fresh Juices', 110, true),
-    ('Mango Thick Shake', 'Milkshakes', 110, true),
-    ('Oreo Crunch Shake', 'Milkshakes', 120, true),
-    ('Avocado Honey Smoothie', 'Smoothies', 140, true),
-    ('Virgin Mint Mojito', 'Mojitos & Coolers', 80, true),
-    ('Blue Lagoon Cooler', 'Mojitos & Coolers', 85, true),
-    ('Veg Club Sandwich', 'Snacks & Bites', 95, true)
-) as v(name, category, price, is_available)
-where not exists (select 1 from products);
 
 -- Enable Row Level Security with permissive policies for POS terminal use
 -- (Tighten these if you add Supabase Auth later)
@@ -126,3 +100,11 @@ create policy "Allow all on products" on products for all using (true) with chec
 create policy "Allow all on orders" on orders for all using (true) with check (true);
 create policy "Allow all on order_items" on order_items for all using (true) with check (true);
 create policy "Allow all on shop_settings" on shop_settings for all using (true) with check (true);
+
+-- Enable Realtime cross-device sync for POS tables
+do $$
+begin
+  alter publication supabase_realtime add table categories, products, orders, order_items, shop_settings;
+exception when duplicate_object then
+  null;
+end $$;

@@ -9,6 +9,7 @@ import SettingsPanel from "@/components/SettingsPanel";
 import LoginScreen from "@/components/LoginScreen";
 import { clearAuthCookie, isAuthCookieValid, setAuthCookie } from "@/lib/auth";
 import { Loader2 } from "lucide-react";
+import { getSupabaseClient } from "@/lib/supabase";
 import {
   DEFAULT_SETTINGS,
   fetchCategories,
@@ -58,47 +59,82 @@ export default function HomePage() {
     }
   }
 
-  const loadMenuData = useCallback(async () => {
-    setLoading(true);
+  const loadMenuData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     const [prodRes, catRes] = await Promise.all([fetchProducts(), fetchCategories()]);
     setProducts(prodRes.data);
     setCategories(catRes.data);
     setDataSource(prodRes.source);
     setDbError(prodRes.error || catRes.error || null);
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, []);
 
-  const loadOrdersData = useCallback(async () => {
-    setOrdersLoading(true);
+  const loadOrdersData = useCallback(async (silent = false) => {
+    if (!silent) setOrdersLoading(true);
     const res = await fetchOrders();
     setOrders(res.data);
     setOrdersSource(res.source);
     setOrdersDbError(res.error || null);
-    setOrdersLoading(false);
+    if (!silent) setOrdersLoading(false);
   }, []);
+
+  const loadSettingsData = useCallback(async () => {
+    const res = await fetchShopSettings();
+    setShopSettings(res.data);
+  }, []);
+
+  function handleTabChange(tab: PosTab) {
+    setActiveTab(tab);
+    if (tab === "billing" || tab === "products") {
+      void loadMenuData(true);
+    } else if (tab === "sales") {
+      void loadOrdersData(true);
+    } else if (tab === "settings") {
+      void loadSettingsData();
+    }
+  }
 
   useEffect(() => {
     let active = true;
-    async function init() {
-      const [prodRes, catRes, ordRes, settingsRes] = await Promise.all([
-        fetchProducts(),
-        fetchCategories(),
-        fetchOrders(),
-        fetchShopSettings(),
-      ]);
+    const fallbackTimer = window.setTimeout(() => {
       if (!active) return;
-      setProducts(prodRes.data);
-      setCategories(catRes.data);
-      setDataSource(prodRes.source);
-      setDbError(prodRes.error || catRes.error || null);
-      setLoading(false);
-      setOrders(ordRes.data);
-      setOrdersSource(ordRes.source);
-      setOrdersDbError(ordRes.error || null);
-      setOrdersLoading(false);
-      setShopSettings(settingsRes.data);
-      setAuthenticated(isAuthCookieValid(settingsRes.data.pos_password || "password"));
+      setAuthenticated((prev) => prev || isAuthCookieValid(DEFAULT_SETTINGS.pos_password || "password"));
       setAuthChecked(true);
+    }, 3000);
+
+    async function init() {
+      try {
+        const settingsRes = await fetchShopSettings();
+        if (!active) return;
+        setShopSettings(settingsRes.data);
+        setAuthenticated(isAuthCookieValid(settingsRes.data.pos_password || "password"));
+        setAuthChecked(true);
+        window.clearTimeout(fallbackTimer);
+
+        const [prodRes, catRes, ordRes] = await Promise.all([
+          fetchProducts(),
+          fetchCategories(),
+          fetchOrders(),
+        ]);
+        if (!active) return;
+        setProducts(prodRes.data);
+        setCategories(catRes.data);
+        setDataSource(prodRes.source);
+        setDbError(prodRes.error || catRes.error || null);
+        setOrders(ordRes.data);
+        setOrdersSource(ordRes.source);
+        setOrdersDbError(ordRes.error || null);
+      } catch {
+        if (!active) return;
+        setAuthenticated(isAuthCookieValid(DEFAULT_SETTINGS.pos_password || "password"));
+      } finally {
+        if (active) {
+          setLoading(false);
+          setOrdersLoading(false);
+          setAuthChecked(true);
+          window.clearTimeout(fallbackTimer);
+        }
+      }
     }
     void init();
     // Keep Supabase active in background on startup & every 12h if POS stays open
@@ -106,11 +142,49 @@ export default function HomePage() {
     const keepAliveTimer = window.setInterval(() => {
       void fetch("/api/keep-alive", { cache: "no-store" }).catch(() => {});
     }, 12 * 60 * 60 * 1000);
+
+    // Cross-device sync: refresh on focus/visibility + 20s polling + Supabase Realtime
+    const syncAll = () => {
+      if (document.visibilityState === "hidden") return;
+      void loadMenuData(true);
+      void loadOrdersData(true);
+      void loadSettingsData();
+    };
+    window.addEventListener("focus", syncAll);
+    document.addEventListener("visibilitychange", syncAll);
+    const syncTimer = window.setInterval(syncAll, 20000);
+
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      ? supabase
+          .channel("pos-realtime-sync")
+          .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => {
+            void loadMenuData(true);
+          })
+          .on("postgres_changes", { event: "*", schema: "public", table: "categories" }, () => {
+            void loadMenuData(true);
+          })
+          .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
+            void loadOrdersData(true);
+          })
+          .on("postgres_changes", { event: "*", schema: "public", table: "shop_settings" }, () => {
+            void loadSettingsData();
+          })
+          .subscribe()
+      : null;
+
     return () => {
       active = false;
+      window.clearTimeout(fallbackTimer);
       window.clearInterval(keepAliveTimer);
+      window.clearInterval(syncTimer);
+      window.removeEventListener("focus", syncAll);
+      document.removeEventListener("visibilitychange", syncAll);
+      if (channel && supabase) {
+        void supabase.removeChannel(channel);
+      }
     };
-  }, []);
+  }, [loadMenuData, loadOrdersData, loadSettingsData]);
 
   async function handleConnectPrinter() {
     setPrinterBusy(true);
@@ -184,7 +258,7 @@ export default function HomePage() {
   return (
     <PosShell
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={handleTabChange}
       printerConnected={printerConnected}
       printerName={printerName}
       onLogout={handleLogout}
@@ -194,7 +268,7 @@ export default function HomePage() {
           products={products}
           categories={categories}
           loading={loading}
-          onGoToProducts={() => setActiveTab("products")}
+          onGoToProducts={() => handleTabChange("products")}
           printerConnected={printerConnected}
           onPrintBluetooth={handlePrintBluetooth}
           shopSettings={shopSettings}
