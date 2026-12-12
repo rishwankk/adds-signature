@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
   DEFAULT_SETTINGS,
+  deleteOrder,
   fetchCategories,
   fetchOrders,
   fetchProducts,
@@ -152,7 +153,7 @@ export default function HomePage() {
     };
     window.addEventListener("focus", syncAll);
     document.addEventListener("visibilitychange", syncAll);
-    const syncTimer = window.setInterval(syncAll, 20000);
+    const syncTimer = window.setInterval(syncAll, 10000);
 
     const supabase = getSupabaseClient();
     const channel = supabase
@@ -299,6 +300,13 @@ export default function HomePage() {
           dataSource={ordersSource}
           dbError={ordersDbError}
           onRefresh={loadOrdersData}
+          onDeleteOrder={async (id) => {
+            const res = await deleteOrder(id);
+            if (!res.error) {
+              setOrders((prev) => prev.filter((o) => o.id !== id));
+            }
+            return res;
+          }}
           printerConnected={printerConnected}
           onPrintBluetooth={handlePrintBluetooth}
           shopSettings={shopSettings}

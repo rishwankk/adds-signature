@@ -298,11 +298,13 @@ export async function createOrder(params: {
   items: CartItem[];
   discount: number;
   gstRate?: number;
+  customerPhone?: string;
   paymentMethod: PaymentMethod;
 }): Promise<{ data?: Order; source?: "supabase" | "local"; error?: string }> {
-  const { items, discount, gstRate = 0, paymentMethod } = params;
+  const { items, discount, gstRate = 0, customerPhone, paymentMethod } = params;
   if (items.length === 0) return { error: "Cart is empty" };
 
+  const cleanPhone = (customerPhone ?? "").trim() || null;
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   const safeDiscount = Math.min(Math.max(0, discount || 0), subtotal);
   const taxable = Math.max(0, subtotal - safeDiscount);
@@ -325,6 +327,7 @@ export async function createOrder(params: {
     const localOrder: Order = {
       id: orderId,
       order_number: orderNumber,
+      customer_phone: cleanPhone,
       subtotal,
       discount: safeDiscount,
       gst_rate: safeGstRate,
@@ -344,6 +347,7 @@ export async function createOrder(params: {
     .from("orders")
     .insert({
       order_number: orderNumber,
+      customer_phone: cleanPhone,
       subtotal,
       discount: safeDiscount,
       gst_rate: safeGstRate,
@@ -355,8 +359,8 @@ export async function createOrder(params: {
     .select()
     .single();
 
-  // Fallback if existing Supabase orders table doesn't have gst_rate/gst_amount columns yet
-  if (orderError && /gst_/i.test(orderError.message)) {
+  // Fallback if existing Supabase orders table doesn't have gst_rate/gst_amount/customer_phone columns yet
+  if (orderError && /(gst_|customer_phone)/i.test(orderError.message)) {
     const retry = await supabase
       .from("orders")
       .insert({
@@ -400,6 +404,7 @@ export async function createOrder(params: {
   return {
     data: {
       ...insertedOrder,
+      customer_phone: insertedOrder.customer_phone ?? cleanPhone,
       subtotal: Number(insertedOrder.subtotal),
       discount: Number(insertedOrder.discount),
       gst_rate: Number(insertedOrder.gst_rate ?? safeGstRate),
@@ -442,6 +447,7 @@ export async function fetchOrders(): Promise<{
 
     const normalized = ((data ?? []) as Order[]).map((ord) => ({
       ...ord,
+      customer_phone: ord.customer_phone ?? null,
       subtotal: Number(ord.subtotal),
       discount: Number(ord.discount),
       gst_rate: Number(ord.gst_rate ?? 0),
@@ -463,6 +469,22 @@ export async function fetchOrders(): Promise<{
       error: err instanceof Error ? err.message : "Network error",
     };
   }
+}
+
+export async function deleteOrder(id: string): Promise<{ error?: string }> {
+  const current = readLocal<Order[]>(LOCAL_ORDERS_KEY, []);
+  writeLocal(
+    LOCAL_ORDERS_KEY,
+    current.filter((o) => o.id !== id)
+  );
+
+  const supabase = getSupabaseClient();
+  if (!supabase || id.startsWith("ord-")) {
+    return {};
+  }
+
+  const { error } = await supabase.from("orders").delete().eq("id", id);
+  return error ? { error: error.message } : {};
 }
 
 export async function fetchShopSettings(): Promise<{

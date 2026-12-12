@@ -297,6 +297,9 @@ export async function printEscPosOrder(
   lines.push(divider);
   lines.push(`Bill: ${order.order_number}`);
   lines.push(`Date: ${new Date(order.created_at).toLocaleString()}`);
+  if (order.customer_phone) {
+    lines.push(`Customer: ${order.customer_phone}`);
+  }
   lines.push(divider);
 
   for (const item of order.items ?? []) {

@@ -26,6 +26,7 @@ create table if not exists products (
 create table if not exists orders (
   id uuid primary key default gen_random_uuid(),
   order_number text not null unique,
+  customer_phone text,
   subtotal numeric(10, 2) not null,
   discount numeric(10, 2) not null default 0,
   gst_rate numeric(5, 2) not null default 0,
@@ -65,6 +66,7 @@ create table if not exists shop_settings (
 );
 
 -- Safe column upgrades if tables already exist from an earlier setup
+alter table orders add column if not exists customer_phone text;
 alter table orders add column if not exists gst_rate numeric(5, 2) not null default 0;
 alter table orders add column if not exists gst_amount numeric(10, 2) not null default 0;
 alter table shop_settings add column if not exists show_tagline boolean not null default false;
@@ -101,7 +103,12 @@ create policy "Allow all on orders" on orders for all using (true) with check (t
 create policy "Allow all on order_items" on order_items for all using (true) with check (true);
 create policy "Allow all on shop_settings" on shop_settings for all using (true) with check (true);
 
--- Enable Realtime cross-device sync for POS tables
+-- Enable Realtime cross-device sync for POS tables (including DELETE events)
+alter table categories replica identity full;
+alter table products replica identity full;
+alter table orders replica identity full;
+alter table shop_settings replica identity full;
+
 do $$
 begin
   alter publication supabase_realtime add table categories, products, orders, order_items, shop_settings;

@@ -27,6 +27,7 @@ export type PaymentMethod = "Cash" | "UPI" | "Card";
 export interface Order {
   id: string;
   order_number: string;
+  customer_phone?: string | null;
   subtotal: number;
   discount: number;
   gst_rate?: number;

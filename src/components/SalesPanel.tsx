@@ -17,6 +17,8 @@ import {
   Search,
   X,
   AlertCircle,
+  Phone,
+  Trash2,
 } from "lucide-react";
 import type { Order, PaymentMethod, ShopSettings } from "@/types/pos";
 import { formatINR } from "@/lib/pos-data";
@@ -30,6 +32,7 @@ interface SalesPanelProps {
   dataSource: "supabase" | "local";
   dbError?: string | null;
   onRefresh: () => Promise<void>;
+  onDeleteOrder?: (id: string) => Promise<{ error?: string }>;
   onPrintBluetooth?: (order: Order) => Promise<void>;
   printerConnected?: boolean;
   shopSettings?: ShopSettings;
@@ -47,6 +50,7 @@ export default function SalesPanel({
   loading,
   dbError,
   onRefresh,
+  onDeleteOrder,
   onPrintBluetooth,
   printerConnected = false,
   shopSettings,
@@ -55,6 +59,9 @@ export default function SalesPanel({
   const [search, setSearch] = useState("");
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filteredOrders = useMemo(() => {
     const now = new Date();
@@ -74,6 +81,7 @@ export default function SalesPanel({
         !q ||
         order.order_number.toLowerCase().includes(q) ||
         order.payment_method.toLowerCase().includes(q) ||
+        (order.customer_phone ?? "").toLowerCase().includes(q) ||
         (order.items ?? []).some((it) => it.product_name.toLowerCase().includes(q));
 
       return matchesDate && matchesSearch;
@@ -338,7 +346,7 @@ export default function SalesPanel({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search bill # or item..."
+              placeholder="Search bill #, mobile or item..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-8 py-2 text-xs outline-none focus:border-slate-900 focus:bg-white transition"
             />
             {search && (
@@ -385,6 +393,12 @@ export default function SalesPanel({
                         <span className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                           {order.payment_method}
                         </span>
+                        {order.customer_phone && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
+                            <Phone className="h-3 w-3" />
+                            {order.customer_phone}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         {new Date(order.created_at).toLocaleString()} •{" "}
@@ -406,6 +420,23 @@ export default function SalesPanel({
 
                   {expanded && (
                     <div className="border-t border-slate-200 bg-white p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2 text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
+                          <Phone className="h-3.5 w-3.5 text-slate-400" />
+                          Customer Mobile
+                        </span>
+                        {order.customer_phone ? (
+                          <a
+                            href={`tel:${order.customer_phone}`}
+                            className="font-bold text-sky-700 hover:underline"
+                          >
+                            {order.customer_phone}
+                          </a>
+                        ) : (
+                          <span className="text-slate-400">Not provided</span>
+                        )}
+                      </div>
+
                       <div className="space-y-1 text-xs">
                         {(order.items ?? []).map((it) => (
                           <div key={it.id} className="flex justify-between gap-2 text-slate-700">
@@ -431,7 +462,13 @@ export default function SalesPanel({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap gap-2 pt-1">
+                      {deleteError && confirmDeleteId === order.id && (
+                        <p className="rounded-xl bg-rose-50 border border-rose-200 p-2 text-xs text-rose-700">
+                          {deleteError}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <button
                           type="button"
                           onClick={() => {
@@ -446,6 +483,57 @@ export default function SalesPanel({
                           <Printer className="h-3.5 w-3.5" />
                           <span>{printerConnected ? "Reprint (BT Printer)" : "Reprint Receipt"}</span>
                         </button>
+
+                        {onDeleteOrder && (
+                          confirmDeleteId === order.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={deletingId === order.id}
+                                onClick={async () => {
+                                  setDeletingId(order.id);
+                                  setDeleteError(null);
+                                  const res = await onDeleteOrder(order.id);
+                                  setDeletingId(null);
+                                  if (res?.error) {
+                                    setDeleteError(res.error);
+                                    return;
+                                  }
+                                  setConfirmDeleteId(null);
+                                  setExpandedOrderId(null);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                              >
+                                {deletingId === order.id && (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                )}
+                                <span>Confirm Delete</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmDeleteId(null);
+                                  setDeleteError(null);
+                                }}
+                                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteId(order.id);
+                                setDeleteError(null);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Delete Sale</span>
+                            </button>
+                          )
+                        )}
                       </div>
                     </div>
                   )}

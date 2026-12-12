@@ -17,6 +17,7 @@ import {
   CupSoda,
   Loader2,
   ArrowRight,
+  Phone,
 } from "lucide-react";
 import type { CartItem, Category, Order, PaymentMethod, Product, ShopSettings } from "@/types/pos";
 import {
@@ -62,6 +63,7 @@ export default function BillingPanel({
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [discountInput, setDiscountInput] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Cash");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -147,6 +149,7 @@ export default function BillingPanel({
   function clearCart() {
     setCart([]);
     setDiscountInput("");
+    setCustomerPhone("");
     setGstOverride(null);
     setErrorMsg(null);
   }
@@ -160,6 +163,7 @@ export default function BillingPanel({
       items: cart,
       discount: parsedDiscount,
       gstRate: activeGstRate,
+      customerPhone,
       paymentMethod,
     });
 
@@ -173,6 +177,7 @@ export default function BillingPanel({
     setCompletedOrder(res.data);
     setCart([]);
     setDiscountInput("");
+    setCustomerPhone("");
     setGstOverride(null);
     setMobileCartOpen(false);
     onOrderCompleted?.(res.data);
@@ -270,8 +275,30 @@ export default function BillingPanel({
         )}
       </div>
 
-      {/* Discount, GST & Payment */}
+      {/* Customer Phone, Discount, GST & Payment */}
       <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
+        <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 focus-within:border-slate-900 focus-within:bg-white transition">
+          <Phone className="h-3.5 w-3.5 text-slate-400 mr-2 shrink-0" />
+          <input
+            type="tel"
+            inputMode="tel"
+            value={customerPhone}
+            onChange={(e) => setCustomerPhone(e.target.value)}
+            placeholder="Customer mobile (optional)"
+            className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none"
+          />
+          {customerPhone && (
+            <button
+              type="button"
+              onClick={() => setCustomerPhone("")}
+              className="text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
+              aria-label="Clear customer mobile"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
         <div className="grid grid-cols-2 gap-2">
           <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
             <label className="text-[11px] font-semibold text-slate-600 shrink-0">Disc ₹</label>
@@ -600,6 +627,11 @@ export default function BillingPanel({
                   {new Date(completedOrder.created_at).toLocaleString()}
                 </p>
                 <p className="font-semibold">Bill: {completedOrder.order_number}</p>
+                {completedOrder.customer_phone && (
+                  <p className="text-[11px] text-slate-600">
+                    Customer: {completedOrder.customer_phone}
+                  </p>
+                )}
               </div>
               <div className="border-t border-dashed border-slate-300 my-2" />
               <div className="space-y-1">

@@ -53,6 +53,7 @@ function buildReceiptHtml(order: Order, settings?: Partial<ShopSettings>, closeA
           ${gstAmount > 0 && settings?.gst_number ? `<span>GSTIN: ${escapeHtml(settings.gst_number)}</span><br/>` : ""}
           <span>${escapeHtml(new Date(order.created_at).toLocaleString())}</span><br/>
           <span>Bill: ${escapeHtml(order.order_number)}</span>
+          ${order.customer_phone ? `<br/><span>Customer: ${escapeHtml(order.customer_phone)}</span>` : ""}
         </div>
         <div class="line"></div>
         <table>${rows}</table>
